@@ -14,8 +14,10 @@ import {
   WifiSlash,
 } from '@phosphor-icons/react';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useKioskShell } from '../components/AuthenticatedLayout';
 import { NativeDialog } from '../components/NativeDialog';
+import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { StatusTag } from '../components/StatusTag';
 import { Head, usePage } from '../lib/navigation';
 import { queryClient } from '../lib/queryClient';
@@ -60,6 +62,7 @@ export default function KioskPage() {
   });
 
   const [todayAttendances, setTodayAttendances] = useState<AttendanceRecord[]>(initialAttendances);
+  const [logSort, setLogSort] = useState<SortState<'name' | 'role' | 'checkIn' | 'checkOut' | 'status'>>(null);
   const [scanResult, setScanResult] = useState<ScanEvaluation | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
@@ -67,7 +70,7 @@ export default function KioskPage() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
-  const { kioskLocked, setKioskLocked, registerUnlockHandler } = useKioskShell();
+  const { kioskLocked, setKioskLocked, registerUnlockHandler, topbarAccessorySlot } = useKioskShell();
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [unlockCredential, setUnlockCredential] = useState('');
   const [unlockError, setUnlockError] = useState<string | null>(null);
@@ -432,6 +435,27 @@ export default function KioskPage() {
   const studentMap = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
   const classMap = useMemo(() => new Map(classes.map((c) => [c.id, c])), [classes]);
 
+  const sortedAttendances = useMemo(
+    () =>
+      sortRows(todayAttendances, logSort, (rec, key) => {
+        const isTeacher = rec.attendableType === 'teacher';
+        const person = isTeacher ? teacherMap.get(rec.attendableId) : studentMap.get(rec.attendableId);
+        switch (key) {
+          case 'name':
+            return person?.name ?? '';
+          case 'role':
+            return isTeacher ? 'Guru' : 'Siswa';
+          case 'checkIn':
+            return rec.checkIn ?? '';
+          case 'checkOut':
+            return rec.checkOut ?? '';
+          case 'status':
+            return rec.status;
+        }
+      }),
+    [todayAttendances, logSort, teacherMap, studentMap],
+  );
+
   const renderFeedbackIcon = (tone: ScanEvaluation['tone']) => {
     if (tone === 'ok') return <CheckCircle size={28} weight="fill" aria-hidden="true" />;
     if (tone === 'warn') return <WarningCircle size={28} weight="fill" aria-hidden="true" />;
@@ -439,70 +463,72 @@ export default function KioskPage() {
     return <WarningCircle size={28} weight="fill" aria-hidden="true" />;
   };
 
+  const kioskTopbarControls = (
+    <div className="kiosk-topbar-actions">
+      <div
+        className="status-tag status-tag-icon"
+        data-tone={isOnline ? 'ok' : 'err'}
+        role="status"
+        aria-label={isOnline ? 'Terhubung ke server' : 'Terputus dari server'}
+        title={isOnline ? 'Terhubung ke server' : 'Tidak ada koneksi internet/LAN'}
+      >
+        {isOnline ? <WifiHigh size={16} aria-hidden="true" /> : <WifiSlash size={16} aria-hidden="true" />}
+      </div>
+
+      <div className="status-tag kiosk-clock" data-tone="info" title="Waktu saat ini">
+        <Clock size={16} aria-hidden="true" />
+        <span className="num">{clockText}</span>
+      </div>
+
+      <button
+        type="button"
+        className="btn btn-icon-only btn-sm"
+        onClick={() => {
+          const nextMuted = !muted;
+          if (nextMuted) {
+            stopScanSpeech();
+          } else {
+            unlockScanAudio();
+            unlockScanSpeech();
+          }
+          setMuted(nextMuted);
+        }}
+        aria-label={muted ? 'Aktifkan suara beep' : 'Bisukan suara beep'}
+        title={muted ? 'Suara dibisukan' : 'Suara aktif'}
+      >
+        <md-ripple />
+        {muted ? <SpeakerSlash size={16} className="icon-amber" aria-hidden="true" /> : <SpeakerHigh size={16} className="icon-violet" aria-hidden="true" />}
+      </button>
+
+      {!kioskLocked && (
+        <button
+          type="button"
+          className="btn btn-tonal btn-icon-only btn-sm"
+          onClick={() => {
+            unlockAudioFeedback();
+            void handleLockKiosk();
+          }}
+          aria-label="Kunci Pemindai QR"
+          title="Kunci Pemindai QR"
+        >
+          <md-ripple />
+          <LockKey size={16} className="icon-amber" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <>
       <Head title="Pemindai QR" />
+      {topbarAccessorySlot ? createPortal(kioskTopbarControls, topbarAccessorySlot) : null}
 
       <div className="kiosk-stage">
         <div className="page-header">
           <div>
             <h1 className="page-title">Pemindai QR Presensi</h1>
           </div>
-
-          <div className="page-actions panel-table-actions">
-            <div
-              className="status-tag"
-              data-tone={isOnline ? 'ok' : 'err'}
-              role="status"
-              title={isOnline ? 'Terhubung ke server' : 'Tidak ada koneksi internet/LAN'}
-            >
-              {isOnline ? <WifiHigh size={15} aria-hidden="true" /> : <WifiSlash size={15} aria-hidden="true" />}
-              <span>{isOnline ? 'Terhubung' : 'Terputus'}</span>
-            </div>
-
-            <div className="status-tag kiosk-clock" data-tone="info">
-              <Clock size={16} aria-hidden="true" />
-              <span className="num">{clockText}</span>
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                const nextMuted = !muted;
-                if (nextMuted) {
-                  stopScanSpeech();
-                } else {
-                  unlockScanAudio();
-                  unlockScanSpeech();
-                }
-                setMuted(nextMuted);
-              }}
-              aria-label={muted ? 'Aktifkan suara beep' : 'Bisukan suara beep'}
-              title={muted ? 'Suara dibisukan' : 'Suara aktif'}
-            >
-              <md-ripple />
-              {muted ? <SpeakerSlash size={16} className="icon-amber" aria-hidden="true" /> : <SpeakerHigh size={16} className="icon-violet" aria-hidden="true" />}
-              <span>{muted ? 'Suara Mati' : 'Suara'}</span>
-            </button>
-
-            {!kioskLocked && (
-              <button
-                type="button"
-                className="btn btn-tonal btn-sm"
-                onClick={() => {
-                  unlockAudioFeedback();
-                  void handleLockKiosk();
-                }}
-                aria-label="Kunci Pemindai QR"
-                title="Kunci Pemindai QR"
-              >
-                <md-ripple />
-                <LockKey size={16} className="icon-amber" aria-hidden="true" />
-                <span>Kunci</span>
-              </button>
-            )}
-          </div>
+          {!topbarAccessorySlot && kioskTopbarControls}
         </div>
 
         {!isOnline && (
@@ -636,22 +662,22 @@ export default function KioskPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <th scope="col">Nama</th>
-                    <th scope="col">Peran</th>
-                    <th scope="col">Masuk</th>
-                    <th scope="col">Pulang</th>
-                    <th scope="col">Status</th>
+                    <SortableTh label="Nama" sortKey="name" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '15rem' }} />
+                    <SortableTh label="Peran" sortKey="role" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '7rem' }} />
+                    <SortableTh label="Masuk" sortKey="checkIn" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
+                    <SortableTh label="Pulang" sortKey="checkOut" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
+                    <SortableTh label="Status" sortKey="status" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
                   </tr>
                 </thead>
                 <tbody>
-                  {todayAttendances.length === 0 ? (
+                  {sortedAttendances.length === 0 ? (
                     <tr>
                       <td colSpan={6} style={{ textAlign: 'center', padding: '1.5rem' }}>
                         Belum ada pemindaian hari ini.
                       </td>
                     </tr>
                   ) : (
-                    todayAttendances.map((rec, idx) => {
+                    sortedAttendances.map((rec, idx) => {
                       const isTeacher = rec.attendableType === 'teacher';
                       const teacher = isTeacher ? teacherMap.get(rec.attendableId) : undefined;
                       const student = !isTeacher ? studentMap.get(rec.attendableId) : undefined;

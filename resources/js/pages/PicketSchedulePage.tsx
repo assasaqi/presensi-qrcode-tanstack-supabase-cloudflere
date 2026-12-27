@@ -3,6 +3,7 @@ import { FormEvent, useMemo, useState } from 'react';
 import { NativeDialog } from '../components/NativeDialog';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { RowActionMenu } from '../components/RowActionMenu';
+import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { TimePickerInput } from '../components/TimePickerInput';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { getTodayIso } from '../services/date';
@@ -85,6 +86,7 @@ export default function PicketSchedulePage() {
   const canManage = auth.user?.role === 'admin' || Boolean(auth.user?.isWakaKurikulum);
 
   const [search, setSearch] = useState('');
+  const [picketSort, setPicketSort] = useState<SortState<'day' | 'jamMasuk' | 'jamPulang' | 'teacherName' | 'kegiatan'>>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<PicketScheduleRow | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmActionState | null>(null);
@@ -99,19 +101,34 @@ export default function PicketSchedulePage() {
 
   const filteredSchedules = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return schedules;
-    return schedules.filter((row) => {
-      const haystack = [
-        row.teacherName,
-        row.teacherNip ?? '',
-        row.kegiatan ?? '',
-        DAY_LABELS[row.dayOfWeek] ?? '',
-      ]
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(query);
+    const matched = !query
+      ? schedules
+      : schedules.filter((row) => {
+          const haystack = [
+            row.teacherName,
+            row.teacherNip ?? '',
+            row.kegiatan ?? '',
+            DAY_LABELS[row.dayOfWeek] ?? '',
+          ]
+            .join(' ')
+            .toLowerCase();
+          return haystack.includes(query);
+        });
+    return sortRows(matched, picketSort, (row, key) => {
+      switch (key) {
+        case 'day':
+          return row.dayOfWeek;
+        case 'jamMasuk':
+          return row.jamMasuk ?? '';
+        case 'jamPulang':
+          return row.jamPulang ?? '';
+        case 'teacherName':
+          return row.teacherName;
+        case 'kegiatan':
+          return row.kegiatan ?? '';
+      }
     });
-  }, [schedules, search]);
+  }, [schedules, search, picketSort]);
 
   const pickDefaultTeacher = (day: number): string => {
     const assigned = new Set(
@@ -209,25 +226,11 @@ export default function PicketSchedulePage() {
         />
 
         <div className="page-header no-print">
-          <h1 className="page-title">Jadwal Piket</h1>
-        </div>
+          <div>
+            <h1 className="page-title">Jadwal Piket</h1>
+          </div>
 
-        <div className="schedule-toolbar no-print">
-          <search className="field schedule-search">
-            <label htmlFor="picket-search" className="visually-hidden">
-              Cari guru piket
-            </label>
-            <input
-              id="picket-search"
-              type="search"
-              className="control-input"
-              placeholder="Cari guru piket..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </search>
-
-          <div className="schedule-toolbar-actions">
+          <div className="page-actions panel-table-actions no-print">
             <button type="button" className="btn btn-tonal" onClick={() => window.print()}>
               <Printer size={18} className="icon-indigo" aria-hidden="true" />
               <span>Cetak</span>
@@ -244,6 +247,22 @@ export default function PicketSchedulePage() {
               </button>
             )}
           </div>
+        </div>
+
+        <div className="schedule-toolbar no-print">
+          <search className="field schedule-search">
+            <label htmlFor="picket-search" className="visually-hidden">
+              Cari guru piket
+            </label>
+            <input
+              id="picket-search"
+              type="search"
+              className="control-input"
+              placeholder="Cari guru piket..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </search>
         </div>
 
         <section className="panel-table picket-panel" aria-label="Jadwal piket guru mingguan">
@@ -267,26 +286,16 @@ export default function PicketSchedulePage() {
                   <th scope="col" style={{ inlineSize: '3.25rem', textAlign: 'center' }}>
                     No
                   </th>
-                  <th scope="col" style={{ inlineSize: '5rem' }}>
-                    Hari
-                  </th>
-                  <th scope="col" style={{ inlineSize: '5.75rem' }}>
-                    Jam Masuk
-                  </th>
-                  <th scope="col" style={{ inlineSize: '5.75rem' }}>
-                    Jam Pulang
-                  </th>
-                  <th scope="col" className="col-nama-guru" style={{ inlineSize: '12rem' }}>
-                    Nama Guru
-                  </th>
-                  <th scope="col" className="col-kegiatan" style={{ inlineSize: '13rem' }}>
-                    Kegiatan
-                  </th>
+                  <SortableTh label="Hari" sortKey="day" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
+                  <SortableTh label="Jam Masuk" sortKey="jamMasuk" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '7rem' }} />
+                  <SortableTh label="Jam Pulang" sortKey="jamPulang" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '7rem' }} />
+                  <SortableTh label="Nama Guru" sortKey="teacherName" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} className="col-nama-guru" style={{ minInlineSize: '16rem' }} />
+                  <SortableTh label="Kegiatan" sortKey="kegiatan" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} className="col-kegiatan" style={{ minInlineSize: '16rem' }} />
                   {canManage && (
                     <th
                       scope="col"
                       className="col-aksi no-print"
-                      style={{ inlineSize: '10rem', textAlign: 'right' }}
+                      style={{ minInlineSize: '7.5rem', textAlign: 'right' }}
                     >
                       Aksi
                     </th>
@@ -332,7 +341,7 @@ export default function PicketSchedulePage() {
                           return (
                             <div className="picket-kegiatan-tags">
                               {tasks.map((task) => (
-                                <span key={task} className="status-tag" data-tone="info">
+                                <span key={task} className="picket-kegiatan-text">
                                   {task}
                                 </span>
                               ))}

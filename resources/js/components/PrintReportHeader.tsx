@@ -18,7 +18,7 @@ export function PrintReportHeader({ schoolSetting, title, subtitle }: PrintRepor
             className="print-kop-logo"
           />
         )}
-        <div>
+        <div className="print-kop-text">
           <div className="print-kop-name">{schoolSetting?.name || 'Sekolah'}</div>
           <div className="print-kop-sub">
             {schoolSetting?.address || (schoolSetting?.npsn ? `NPSN: ${schoolSetting.npsn}` : '')}

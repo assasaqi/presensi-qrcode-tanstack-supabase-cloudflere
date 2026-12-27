@@ -1,8 +1,9 @@
 import { CheckCircle, ImageSquare, MapPin, PencilSimple, Plus, Prohibit, ShieldCheck, Trash, UploadSimple } from '@phosphor-icons/react';
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { DatePickerInput } from '../components/DatePickerInput';
 import { NativeDialog } from '../components/NativeDialog';
 import { RowActionMenu } from '../components/RowActionMenu';
+import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { requestCurrentPosition } from '../services/geolocation';
 import { AcademicYear, AttendanceRule, Role, SharedPageProps, Teacher, User } from '../types/attendance';
@@ -78,7 +79,69 @@ export default function SettingsPage() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [yearSort, setYearSort] = useState<SortState<'name' | 'semester' | 'period' | 'status'>>(null);
+  const [ruleSort, setRuleSort] = useState<
+    SortState<'target' | 'day' | 'checkIn' | 'tolerance' | 'cutoff' | 'checkOut'>
+  >(null);
+  const [userSort, setUserSort] = useState<SortState<'name' | 'username' | 'role' | 'pin' | 'status'>>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
+
+  const sortedAcademicYears = useMemo(
+    () =>
+      sortRows(academicYears, yearSort, (y, key) => {
+        switch (key) {
+          case 'name':
+            return y.name;
+          case 'semester':
+            return y.semester;
+          case 'period':
+            return y.startDate;
+          case 'status':
+            return y.isActive ? 'Aktif' : 'Arsip';
+        }
+      }),
+    [academicYears, yearSort],
+  );
+
+  const sortedRules = useMemo(
+    () =>
+      sortRows(rules, ruleSort, (r, key) => {
+        switch (key) {
+          case 'target':
+            return r.targetType === 'teacher' ? 'Guru' : 'Siswa';
+          case 'day':
+            return r.dayOfWeek ?? 0;
+          case 'checkIn':
+            return r.checkInTime;
+          case 'tolerance':
+            return r.lateToleranceMinutes;
+          case 'cutoff':
+            return r.checkInCutoffTime;
+          case 'checkOut':
+            return r.checkOutStartTime;
+        }
+      }),
+    [rules, ruleSort],
+  );
+
+  const sortedUsers = useMemo(
+    () =>
+      sortRows(users, userSort, (u, key) => {
+        switch (key) {
+          case 'name':
+            return u.name;
+          case 'username':
+            return u.username;
+          case 'role':
+            return ROLE_LABELS[u.role];
+          case 'pin':
+            return u.hasKioskPin ? 'Diatur' : 'Belum diatur';
+          case 'status':
+            return u.isActive ? 'Aktif' : 'Nonaktif';
+        }
+      }),
+    [users, userSort],
+  );
   const ruleSavedRef = useRef(false);
 
   useEffect(() => {
@@ -630,15 +693,15 @@ export default function SettingsPage() {
                   <thead>
                     <tr>
                       <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                      <th scope="col">Tahun Ajaran</th>
-                      <th scope="col">Semester</th>
-                      <th scope="col">Periode</th>
-                      <th scope="col">Status</th>
-                      <th scope="col" style={{ textAlign: 'right' }}>Aksi</th>
+                      <SortableTh label="Tahun Ajaran" sortKey="name" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '11rem' }} />
+                      <SortableTh label="Semester" sortKey="semester" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '8rem' }} />
+                      <SortableTh label="Periode" sortKey="period" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '15rem' }} />
+                      <SortableTh label="Status" sortKey="status" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
+                      <th scope="col" style={{ textAlign: 'right', minInlineSize: '7.5rem' }}>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {academicYears.map((y, idx) => (
+                    {sortedAcademicYears.map((y, idx) => (
                       <tr key={y.id}>
                         <td className="num">{idx + 1}</td>
                         <td className="num" style={{ fontWeight: 700 }}>{y.name}</td>
@@ -699,17 +762,17 @@ export default function SettingsPage() {
                   <thead>
                     <tr>
                       <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                      <th scope="col">Sasaran</th>
-                      <th scope="col">Berlaku Pada</th>
-                      <th scope="col">Masuk</th>
-                      <th scope="col">Toleransi</th>
-                      <th scope="col">Batas Masuk</th>
-                      <th scope="col">Mulai Pulang</th>
-                      <th scope="col" style={{ textAlign: 'right' }}>Aksi</th>
+                      <SortableTh label="Sasaran" sortKey="target" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
+                      <SortableTh label="Berlaku Pada" sortKey="day" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '11rem' }} />
+                      <SortableTh label="Masuk" sortKey="checkIn" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
+                      <SortableTh label="Toleransi" sortKey="tolerance" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '8rem' }} />
+                      <SortableTh label="Batas Masuk" sortKey="cutoff" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
+                      <SortableTh label="Mulai Pulang" sortKey="checkOut" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
+                      <th scope="col" style={{ textAlign: 'right', minInlineSize: '7rem' }}>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rules.map((r, idx) => {
+                    {sortedRules.map((r, idx) => {
                       const dayLabel = r.dayOfWeek
                         ? `Khusus ${WEEKDAYS.find((d) => d.id === r.dayOfWeek)?.label ?? r.dayOfWeek}`
                         : 'Default Harian';
@@ -783,16 +846,16 @@ export default function SettingsPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <th scope="col">Nama</th>
-                    <th scope="col">Nama Pengguna</th>
-                    <th scope="col">Peran</th>
-                    <th scope="col">PIN Pemindai QR</th>
-                    <th scope="col">Status</th>
-                    <th scope="col" style={{ textAlign: 'right' }}>Aksi</th>
+                    <SortableTh label="Nama" sortKey="name" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
+                    <SortableTh label="Nama Pengguna" sortKey="username" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '12rem' }} />
+                    <SortableTh label="Peran" sortKey="role" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem' }} />
+                    <SortableTh label="PIN Pemindai QR" sortKey="pin" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem' }} />
+                    <SortableTh label="Status" sortKey="status" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
+                    <th scope="col" style={{ textAlign: 'right', minInlineSize: '7rem' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map((u, idx) => {
+                  {sortedUsers.map((u, idx) => {
                     const isSelf = auth.user?.id === u.id;
                     return (
                       <tr key={u.id}>

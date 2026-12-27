@@ -1,6 +1,6 @@
-import { getSetting, HttpError, requireUser, withCookies, type Ctx } from '../context';
-import { selectAll } from '../db';
-import { buildDailyExportDataset, buildMonthlyMatrix, holidaysInRange, principalTitle, teacherMonthlyDataset, teacherMonthlyPages } from '../export/datasets';
+import { activeAcademicYearRow, getSetting, HttpError, requireUser, withCookies, type Ctx } from '../context';
+import { chunk, selectAll } from '../db';
+import { buildDailyExportDataset, buildMonthlyMatrix, buildMonthlyMatrixBatch, holidaysInRange, principalTitle, teacherMonthlyDataset, teacherMonthlyPages } from '../export/datasets';
 import { LOGO_BUCKET, downloadLogo, resolveLogoDataUri } from '../export/logo';
 import { drawAttendanceReportPdf, drawQrCardsPdf, type QrCardItem } from '../export/pdf';
 import type { DocumentPage, ExportPayload } from '../export/types';
@@ -152,10 +152,17 @@ export async function monthlyExportAction(ctx: Ctx): Promise<Response> {
   const format: 'pdf' | 'xlsx' = sp.get('format') === 'pdf' ? 'pdf' : 'xlsx';
   const target: 'teacher' | 'student' = sp.get('target') === 'teacher' ? 'teacher' : 'student';
   const entityId = Number.parseInt(sp.get('entity_id') ?? '0', 10) || 0;
+  const rawClass = sp.get('class_id');
+  const classId: number | null =
+    rawClass && rawClass !== 'all' ? (Number.parseInt(rawClass, 10) || null) : null;
+  const searchQuery = (sp.get('q') ?? '').trim().toLowerCase();
   const month = sanitizeMonth(sp.get('month'), local.date.slice(0, 7));
 
-  const allTeachersPdf = target === 'teacher' && format === 'pdf';
-  if (entityId <= 0 && !allTeachersPdf) throw new HttpError(404, 'Data tidak ditemukan.');
+  const allTeachersPdf = target === 'teacher' && format === 'pdf' && entityId <= 0;
+  const allStudentsMatrix = target === 'student' && entityId <= 0;
+  if (entityId <= 0 && !allTeachersPdf && !allStudentsMatrix) {
+    throw new HttpError(404, 'Data tidak ditemukan.');
+  }
 
   interface EntityInfo {
     id: number;
@@ -168,19 +175,25 @@ export async function monthlyExportAction(ctx: Ctx): Promise<Response> {
 
   if (user.role === 'wali_kelas') {
     if (target === 'teacher') throw new HttpError(403, 'Wali kelas tidak dapat mengunduh rekap guru.');
-    const { data, error } = await ctx.db
-      .from('students')
-      .select('*, classes!class_id(name)')
-      .eq('id', entityId)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!data) throw new HttpError(404, 'Data tidak ditemukan.');
-    const row = data as StudentRow & { classes?: { name: string } | { name: string }[] | null };
-    if (!user.homeroomClassIds.includes(Number(row.class_id))) {
-      throw new HttpError(403, 'Siswa di luar perwalian Anda.');
+    if (allStudentsMatrix) {
+      if (classId && !user.homeroomClassIds.includes(classId)) {
+        throw new HttpError(403, 'Kelas di luar perwalian Anda.');
+      }
+    } else {
+      const { data, error } = await ctx.db
+        .from('students')
+        .select('*, classes!class_id(name)')
+        .eq('id', entityId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!data) throw new HttpError(404, 'Data tidak ditemukan.');
+      const row = data as StudentRow & { classes?: { name: string } | { name: string }[] | null };
+      if (!user.homeroomClassIds.includes(Number(row.class_id))) {
+        throw new HttpError(403, 'Siswa di luar perwalian Anda.');
+      }
+      entity = { id: Number(row.id), name: row.name, nip: null, nisn: row.nisn ?? null, className: embeddedClassName(row) };
     }
-    entity = { id: Number(row.id), name: row.name, nip: null, nisn: row.nisn ?? null, className: embeddedClassName(row) };
-  } else if (!allTeachersPdf) {
+  } else if (!allTeachersPdf && !allStudentsMatrix) {
     if (target === 'teacher') {
       const { data, error } = await ctx.db.from('teachers').select('*').eq('id', entityId).maybeSingle();
       if (error) throw new Error(error.message);
@@ -236,9 +249,110 @@ export async function monthlyExportAction(ctx: Ctx): Promise<Response> {
     });
   }
 
-  const current = entity as EntityInfo;
   const { start, end } = monthRange(month);
   const holidayDates = await holidaysInRange(ctx, start, end);
+
+  // Matriks bulanan seluruh siswa (per kelas / semua kelas yang difilter).
+  if (allStudentsMatrix) {
+    const activeYear = await activeAcademicYearRow(ctx.db);
+    let scopedClassIds: number[] | null = null;
+    let selectedClassObj: ClassWithTeacher | null = null;
+
+    if (classId) {
+      const { data: clsData, error: clsErr } = await ctx.db
+        .from('classes')
+        .select('*, teachers!homeroom_teacher_id(name, nip)')
+        .eq('id', classId)
+        .maybeSingle();
+      if (clsErr) throw new Error(clsErr.message);
+      selectedClassObj = (clsData as ClassWithTeacher | null) ?? null;
+      scopedClassIds = [classId];
+    } else if (user.role === 'wali_kelas') {
+      scopedClassIds = user.homeroomClassIds.length > 0 ? user.homeroomClassIds : [-1];
+    } else if (activeYear) {
+      const yearClasses = await selectAll<{ id: number }>(() =>
+        ctx.db.from('classes').select('id').eq('academic_year_id', activeYear.id) as never,
+      );
+      if (yearClasses.length > 0) scopedClassIds = yearClasses.map((c) => Number(c.id));
+    }
+
+    const rawStudents = await selectAll<StudentRow>(() => {
+      let q = ctx.db.from('students').select('*').eq('is_active', true).order('name').order('id');
+      if (scopedClassIds !== null) {
+        q = q.in('class_id', scopedClassIds.length > 0 ? scopedClassIds : [-1]);
+      }
+      return q as never;
+    });
+
+    const filteredStudents = searchQuery
+      ? rawStudents.filter(
+          (s) =>
+            s.name.toLowerCase().includes(searchQuery) ||
+            (s.nisn ?? '').toLowerCase().includes(searchQuery),
+        )
+      : rawStudents;
+
+    const studentIds = filteredStudents.map((s) => Number(s.id));
+    const recordsByEntity = new Map<number, Map<string, AttendanceRow>>();
+    for (const part of chunk(studentIds, 100)) {
+      const rows = await selectAll<AttendanceRow>(() =>
+        ctx.db
+          .from('attendances')
+          .select('*')
+          .eq('attendable_type', 'student')
+          .in('attendable_id', part)
+          .gte('date', start)
+          .lte('date', end)
+          .order('id') as never,
+      );
+      for (const rec of rows) {
+        const sid = Number(rec.attendable_id);
+        let map = recordsByEntity.get(sid);
+        if (!map) {
+          map = new Map<string, AttendanceRow>();
+          recordsByEntity.set(sid, map);
+        }
+        map.set(String(rec.date).slice(0, 10), rec);
+      }
+    }
+
+    const matrix = buildMonthlyMatrixBatch({
+      setting,
+      target: 'student',
+      entities: filteredStudents.map((s) => ({ id: Number(s.id), name: s.name, nisn: s.nisn ?? null })),
+      month,
+      recordsByEntity,
+      holidayDates,
+    });
+
+    const classLabel = selectedClassObj?.name ?? (user.role === 'wali_kelas' ? 'Perwalian' : 'Semua Kelas');
+    const teacher = selectedClassObj ? embeddedTeacher(selectedClassObj) : null;
+    const homeroomSignatory = selectedClassObj
+      ? {
+          className: selectedClassObj.name,
+          name: teacher?.name || '........................',
+          nip: teacher?.nip || '',
+        }
+      : null;
+
+    return sendExport(ctx, format, `presensiqr-matriks-siswa-${month}-${localStamp(local)}`, {
+      title: 'Matriks Kehadiran Bulanan Siswa',
+      periodLabel,
+      targetLabel: `Siswa (${classLabel}) · ${filteredStudents.length} siswa`,
+      headers: matrix.headers,
+      rows: matrix.rows,
+      summaryRow: matrix.summaryRow,
+      summaryNote: null,
+      centerCols: [],
+      rightCols: [matrix.headers.length - 1],
+      homeroomSignatory,
+      matrix: true,
+      legend: matrix.legend,
+      offDayCols: matrix.offDayCols,
+    });
+  }
+
+  const current = entity as EntityInfo;
   const attendanceRows = await selectAll<AttendanceRow>(() =>
     ctx.db
       .from('attendances')

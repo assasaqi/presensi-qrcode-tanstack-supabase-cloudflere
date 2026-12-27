@@ -18,6 +18,7 @@ import { DatePickerInput } from '../components/DatePickerInput';
 import { NativeDialog } from '../components/NativeDialog';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { RowActionMenu } from '../components/RowActionMenu';
+import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { StatusTag } from '../components/StatusTag';
 import { Head, useAppNavigation, usePage } from '../lib/navigation';
 import {
@@ -213,6 +214,10 @@ export default function ReportsPage() {
   const isWaliOnly = isWali && !isStudentPicket;
   const [alpaConfirmOpen, setAlpaConfirmOpen] = useState(false);
   const [generatingAlpa, setGeneratingAlpa] = useState(false);
+  const [dailySort, setDailySort] = useState<
+    SortState<'name' | 'nisn' | 'gender' | 'group' | 'checkIn' | 'checkOut' | 'status' | 'notes'>
+  >(null);
+  const [logSort, setLogSort] = useState<SortState<'createdAt' | 'actorName' | 'action' | 'reason'>>(null);
 
   const tab: ReportTab = activeReportTab === 'logs' ? 'logs' : 'daily';
   const [target, setTarget] = useState<AttendableType>(filters?.target ?? 'student');
@@ -255,7 +260,7 @@ export default function ReportsPage() {
 
   const filteredLogs = useMemo(() => {
     const query = logSearch.trim().toLowerCase();
-    return logs.filter((log) => {
+    const matched = logs.filter((log) => {
       if (logAction !== 'all' && log.action !== logAction) return false;
       if (!query) return true;
       const haystack = [
@@ -269,7 +274,19 @@ export default function ReportsPage() {
         .toLowerCase();
       return haystack.includes(query);
     });
-  }, [logs, logSearch, logAction]);
+    return sortRows(matched, logSort, (log, key) => {
+      switch (key) {
+        case 'createdAt':
+          return log.createdAt;
+        case 'actorName':
+          return log.actorName;
+        case 'action':
+          return getLogActionMeta(log.action).label;
+        case 'reason':
+          return log.reason ?? '';
+      }
+    });
+  }, [logs, logSearch, logAction, logSort]);
 
   const buildReportParams = useCallback(
     (overrides?: Partial<{ tab: ReportTab; date: string; target: AttendableType; classId: string }>) => {
@@ -337,7 +354,43 @@ export default function ReportsPage() {
     return map;
   }, [attendances, selectedDate, effectiveTarget]);
 
-  const scheduledTeacherSet = useMemo(() => new Set(scheduledTeacherIds), [scheduledTeacherIds]);
+  const scheduledTeacherSet = useMemo(
+    () => new Set(scheduledTeacherIds),
+    [scheduledTeacherIds],
+  );
+
+  const sortedEntities = useMemo(
+    () =>
+      sortRows(filteredEntities as Array<Teacher | Student>, dailySort, (entity, key) => {
+        const rec = dailyMap.get(entity.id);
+        switch (key) {
+          case 'name':
+            return entity.name;
+          case 'nisn':
+            return isTeacher ? '' : (entity as Student).nisn || '';
+          case 'gender':
+            return isTeacher ? '' : (entity as Student).gender || '';
+          case 'group':
+            return isTeacher
+              ? (entity as Teacher).position
+              : classMap.get((entity as Student).classId)?.name ?? '';
+          case 'checkIn':
+            return rec?.checkIn ?? '';
+          case 'checkOut':
+            return rec?.checkOut ?? '';
+          case 'status':
+            if (rec) return rec.status;
+            if (isOffDay) return 'Libur';
+            if (isTeacher && teacherScheduleCheckActive && !scheduledTeacherSet.has(entity.id)) {
+              return 'Tidak Ada Jadwal';
+            }
+            return 'Belum Absen';
+          case 'notes':
+            return rec?.notes ?? '';
+        }
+      }),
+    [filteredEntities, dailySort, dailyMap, isTeacher, classMap, isOffDay, teacherScheduleCheckActive, scheduledTeacherSet],
+  );
 
   const dailySummary = useMemo(() => {
     const counts = {
@@ -601,6 +654,50 @@ export default function ReportsPage() {
           <div>
             <h1 className="page-title">{pageHeading}</h1>
           </div>
+
+          {tab === 'daily' && (
+            <div className="page-actions panel-table-actions no-print">
+              <a
+                href={`/reports/export?format=pdf&${exportQueryString}`}
+                className="btn btn-sm"
+                title="Unduh Laporan Harian PDF"
+              >
+                <FilePdf size={16} className="icon-red" aria-hidden="true" />
+                <span>PDF</span>
+              </a>
+              <a
+                href={`/reports/export?format=xlsx&${exportQueryString}`}
+                className="btn btn-sm"
+                title="Unduh Laporan Harian Excel"
+              >
+                <FileXls size={16} className="icon-green" aria-hidden="true" />
+                <span>Excel</span>
+              </a>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => window.print()}
+                title="Cetak"
+              >
+                <Printer size={16} className="icon-indigo" aria-hidden="true" />
+                <span>Cetak</span>
+              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-tonal"
+                  disabled={isActionDisabled}
+                  title={
+                    actionDisabledReason ?? 'Tandai personel tanpa catatan sebagai Alpa'
+                  }
+                  onClick={() => setAlpaConfirmOpen(true)}
+                >
+                  <UserMinus size={16} className="icon-amber" aria-hidden="true" />
+                  <span>Generate Alpa</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {tab === 'daily' && (isOffDay || (canManageAttendance && isDateNotToday)) && (
@@ -629,83 +726,30 @@ export default function ReportsPage() {
           <section className="panel-table">
             <div className="panel-table-head">
               {reportFiltersNode}
-              <div className="page-actions panel-table-actions no-print">
-                <a
-                  href={`/reports/export?format=pdf&${exportQueryString}`}
-                  className="btn btn-sm"
-                  title="Unduh Laporan Harian PDF"
-                >
-                  <FilePdf size={16} className="icon-red" aria-hidden="true" />
-                  <span>PDF</span>
-                </a>
-                <a
-                  href={`/reports/export?format=xlsx&${exportQueryString}`}
-                  className="btn btn-sm"
-                  title="Unduh Laporan Harian Excel"
-                >
-                  <FileXls size={16} className="icon-green" aria-hidden="true" />
-                  <span>Excel</span>
-                </a>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => window.print()}
-                  title="Cetak"
-                >
-                  <Printer size={16} className="icon-indigo" aria-hidden="true" />
-                  <span>Cetak</span>
-                </button>
-                {isAdmin && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-tonal"
-                    disabled={isActionDisabled}
-                    title={
-                      actionDisabledReason ?? 'Tandai personel tanpa catatan sebagai Alpa'
-                    }
-                    onClick={() => setAlpaConfirmOpen(true)}
-                  >
-                    <UserMinus size={16} className="icon-amber" aria-hidden="true" />
-                    <span>Generate Alpa</span>
-                  </button>
-                )}
-              </div>
             </div>
 
             <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabel laporan harian">
               <table className="report-table report-table-daily">
-                <colgroup>
-                  <col style={{ width: canManageAttendance ? '4%' : '4.5%' }} />
-                  <col style={{ width: isTeacher ? (canManageAttendance ? '22%' : '24%') : (canManageAttendance ? '19%' : '20.5%') }} />
-                  {!isTeacher && <col style={{ width: canManageAttendance ? '10.5%' : '11%' }} />}
-                  {!isTeacher && <col style={{ width: canManageAttendance ? '5%' : '5.5%' }} />}
-                  <col style={{ width: isTeacher ? (canManageAttendance ? '19.5%' : '21.5%') : (canManageAttendance ? '10%' : '10.5%') }} />
-                  <col style={{ width: canManageAttendance ? '8.5%' : '9%' }} />
-                  <col style={{ width: canManageAttendance ? '8.5%' : '9%' }} />
-                  <col style={{ width: canManageAttendance ? '11.5%' : '12%' }} />
-                  <col style={{ width: isTeacher ? (canManageAttendance ? '17%' : '20%') : (canManageAttendance ? '14%' : '18%') }} />
-                  {canManageAttendance && <col style={{ width: '9%' }} />}
-                </colgroup>
                 <thead>
                   <tr>
-                    <th scope="col">No</th>
-                    <th scope="col">Nama</th>
-                    {!isTeacher && <th scope="col">NISN</th>}
-                    {!isTeacher && <th scope="col" style={{ textAlign: 'center' }}>L/P</th>}
-                    <th scope="col">{isTeacher ? 'Jabatan' : 'Kelas'}</th>
-                    <th scope="col">Masuk</th>
-                    <th scope="col">Pulang</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Catatan</th>
+                    <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
+                    <SortableTh label="Nama" sortKey="name" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
+                    {!isTeacher && <SortableTh label="NISN" sortKey="nisn" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '9.5rem' }} />}
+                    {!isTeacher && <SortableTh label="Jenis Kelamin" sortKey="gender" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ textAlign: 'center', minInlineSize: '8.5rem' }} />}
+                    <SortableTh label={isTeacher ? 'Jabatan' : 'Kelas'} sortKey="group" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '12rem' }} />
+                    <SortableTh label="Masuk" sortKey="checkIn" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
+                    <SortableTh label="Pulang" sortKey="checkOut" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
+                    <SortableTh label="Status" sortKey="status" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
+                    <SortableTh label="Catatan" sortKey="notes" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '14rem' }} />
                     {canManageAttendance && (
-                      <th scope="col" className="no-print" style={{ textAlign: 'right' }}>
+                      <th scope="col" className="no-print" style={{ textAlign: 'right', minInlineSize: '7.5rem' }}>
                         Aksi
                       </th>
                     )}
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredEntities.length === 0 ? (
+                  {sortedEntities.length === 0 ? (
                     <tr>
                       <td
                         colSpan={(isTeacher ? 7 : 9) + (canManageAttendance ? 1 : 0)}
@@ -715,7 +759,7 @@ export default function ReportsPage() {
                       </td>
                     </tr>
                   ) : (
-                    filteredEntities.map((entity, idx) => {
+                    sortedEntities.map((entity, idx) => {
                       const rec = dailyMap.get(entity.id);
                       const groupLabel = isTeacher
                         ? (entity as Teacher).position
@@ -854,11 +898,11 @@ export default function ReportsPage() {
               <table className="report-table audit-log-table">
                 <thead>
                   <tr>
-                    <th scope="col">Waktu</th>
-                    <th scope="col">Aktor</th>
-                    <th scope="col">Aksi</th>
-                    <th scope="col">Perubahan</th>
-                    <th scope="col">Alasan</th>
+                    <SortableTh label="Waktu" sortKey="createdAt" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '9rem' }} />
+                    <SortableTh label="Aktor" sortKey="actorName" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '14rem' }} />
+                    <SortableTh label="Aksi" sortKey="action" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem' }} />
+                    <th scope="col" style={{ minInlineSize: '20rem' }}>Perubahan</th>
+                    <SortableTh label="Alasan" sortKey="reason" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
                   </tr>
                 </thead>
                 <tbody>

@@ -47,17 +47,59 @@ export function mapClass(c: ClassWithTeacher, withTeacher = true) {
   return serializeClassroom(c, withTeacher ? embeddedTeacher(c) : null);
 }
 
+const ROMAN_GRADE_MAP: Record<string, number> = {
+  I: 1,
+  II: 2,
+  III: 3,
+  IV: 4,
+  V: 5,
+  VI: 6,
+  VII: 7,
+  VIII: 8,
+  IX: 9,
+  X: 10,
+  XI: 11,
+  XII: 12,
+};
+
+function parseClassGradeRank(raw: string | null | undefined): number | null {
+  const clean = String(raw ?? '').trim().toUpperCase();
+  if (!clean) return null;
+  if (/^\d+$/.test(clean)) return Number.parseInt(clean, 10);
+  if (clean in ROMAN_GRADE_MAP) return ROMAN_GRADE_MAP[clean];
+  const match = clean.match(/^(?:KELAS\s*)?(XII|XI|X|IX|VIII|VII|VI|IV|V|III|II|I|\d+)(?:\b|[-.\s/]|$)/);
+  if (!match) return null;
+  const token = match[1];
+  return /^\d+$/.test(token) ? Number.parseInt(token, 10) : (ROMAN_GRADE_MAP[token] ?? null);
+}
+
+/** Urutkan daftar kelas berdasarkan tingkat (angka/Romawi) lalu nama kelas secara natural. */
+export function compareClassOrder(
+  a: { level?: string | null; name: string; id?: number | string },
+  b: { level?: string | null; name: string; id?: number | string },
+): number {
+  const rankA = parseClassGradeRank(a.level) ?? parseClassGradeRank(a.name) ?? Number.MAX_SAFE_INTEGER;
+  const rankB = parseClassGradeRank(b.level) ?? parseClassGradeRank(b.name) ?? Number.MAX_SAFE_INTEGER;
+  if (rankA !== rankB) return rankA - rankB;
+  const byName = a.name.localeCompare(b.name, 'id', { numeric: true, sensitivity: 'base' });
+  if (byName !== 0) return byName;
+  return Number(a.id ?? 0) - Number(b.id ?? 0);
+}
+
+export function sortClasses<T extends { level?: string | null; name: string; id?: number | string }>(rows: T[]): T[] {
+  return [...rows].sort(compareClassOrder);
+}
+
 export async function loadClasses(
   ctx: Ctx,
   opts: { withTeacher?: boolean; activeYearOnly?: boolean; homeroomClassIds?: number[] } = {},
 ): Promise<ClassWithTeacher[]> {
   const withTeacher = opts.withTeacher !== false;
   const activeYear = opts.activeYearOnly ? await activeAcademicYearRow(ctx.db) : null;
-  return selectAll<ClassWithTeacher>(() => {
+  const rows = await selectAll<ClassWithTeacher>(() => {
     let q = ctx.db
       .from('classes')
       .select(withTeacher ? '*, teachers!homeroom_teacher_id(name, nip)' : '*')
-      .order('level')
       .order('name')
       .order('id');
     if (opts.activeYearOnly && activeYear) q = q.eq('academic_year_id', activeYear.id);
@@ -66,6 +108,7 @@ export async function loadClasses(
     }
     return q as never;
   });
+  return sortClasses(rows);
 }
 
 /** Semua guru urut nama (dipakai Kiosk, Dashboard, Laporan). */

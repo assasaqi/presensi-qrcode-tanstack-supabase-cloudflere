@@ -1,6 +1,8 @@
 const ACTION_STRIP_SELECTOR =
   '.panel-table-actions, .schedule-toolbar-actions, .calendar-page-toolbar-actions, .kiosk-topbar-actions';
 
+const DRAG_SCROLL_SELECTOR = `${ACTION_STRIP_SELECTOR}, .qr-card-grid`;
+
 let initialized = false;
 
 function findActionStrip(target: EventTarget | null): HTMLElement | null {
@@ -8,7 +10,12 @@ function findActionStrip(target: EventTarget | null): HTMLElement | null {
   return target.closest<HTMLElement>(ACTION_STRIP_SELECTOR);
 }
 
-/** Mengaktifkan fitur geser horizontal (drag mouse, scroll wheel, & swipe sentuh) pada baris tombol aksi. */
+function findDragScrollContainer(target: EventTarget | null): HTMLElement | null {
+  if (!(target instanceof Element)) return null;
+  return target.closest<HTMLElement>(DRAG_SCROLL_SELECTOR);
+}
+
+/** Mengaktifkan fitur geser horizontal (drag mouse, scroll wheel, & swipe sentuh) pada baris tombol aksi dan grid kartu QR. */
 export function initHorizontalActionSwipe(): void {
   if (initialized || typeof window === 'undefined' || typeof document === 'undefined') {
     return;
@@ -34,7 +41,7 @@ export function initHorizontalActionSwipe(): void {
   document.addEventListener(
     'pointerover',
     (event) => {
-      const strip = findActionStrip(event.target);
+      const strip = findDragScrollContainer(event.target);
       if (strip) syncScrollableState(strip);
     },
     { passive: true },
@@ -42,7 +49,7 @@ export function initHorizontalActionSwipe(): void {
 
   document.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'mouse' || event.button !== 0) return;
-    const strip = findActionStrip(event.target);
+    const strip = findDragScrollContainer(event.target);
     if (!strip || strip.scrollWidth - strip.clientWidth <= 2) return;
 
     activeStrip = strip;
@@ -81,7 +88,7 @@ export function initHorizontalActionSwipe(): void {
   document.addEventListener(
     'click',
     (event) => {
-      if (Date.now() < suppressClickUntil && findActionStrip(event.target)) {
+      if (Date.now() < suppressClickUntil && findDragScrollContainer(event.target)) {
         event.preventDefault();
         event.stopPropagation();
       }

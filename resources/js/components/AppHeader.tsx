@@ -186,15 +186,16 @@ function useNavModel() {
           icon: <Buildings size={18} className="icon-amber" aria-hidden="true" />,
           isActive: (path) => path.startsWith('/classes'),
         },
-        scheduleSubItem,
-        scheduleRecapSubItem,
-        picketSubItem,
       ]
+    : isWakaKurikulum
+      ? [teachersSubItem]
+      : [];
+
+  const scheduleSubItems: SubNavItem[] = isAdmin || isWakaKurikulum
+    ? [scheduleSubItem, scheduleRecapSubItem, picketSubItem]
     : isPiket || isKepalaMadrasah
       ? [scheduleRecapSubItem, picketSubItem]
-      : isWakaKurikulum
-        ? [teachersSubItem, scheduleSubItem, scheduleRecapSubItem, picketSubItem]
-        : [];
+      : [];
 
   const allNavItems: NavItem[] = [
     {
@@ -245,8 +246,8 @@ function useNavModel() {
       section:
         currentUser.role === 'wali_kelas'
           ? 'Perwalian'
-          : isManager || isKepalaMadrasah || isWakaKurikulum
-            ? 'Manajemen'
+          : isManager || isKepalaMadrasah
+            ? 'Laporan'
             : 'Menu Utama',
       children: reportSubItems,
     },
@@ -261,17 +262,32 @@ function useNavModel() {
     },
     {
       id: 'master',
-      href: isAdmin ? '/students' : isPiket || isKepalaMadrasah ? '/teaching-schedules/recap' : '/teachers',
-      matchPrefix: isAdmin
-        ? ['/students', '/teachers', '/classes', '/teaching-schedules', '/picket-schedules']
-        : isPiket || isKepalaMadrasah
-          ? ['/teaching-schedules/recap', '/picket-schedules']
-          : ['/teachers', '/teaching-schedules', '/picket-schedules'],
+      href: isAdmin ? '/students' : '/teachers',
+      matchPrefix: isAdmin ? ['/students', '/teachers', '/classes'] : ['/teachers'],
       label: 'Data Master',
       icon: <UsersThree size={18} className="icon-amber" aria-hidden="true" />,
-      visible: isManager || isWakaKurikulum || isKepalaMadrasah,
-      section: 'Manajemen',
+      visible: isAdmin || isWakaKurikulum,
+      section: 'Data Master',
       children: masterSubItems,
+    },
+    {
+      id: 'cards',
+      href: '/cards',
+      matchPrefix: ['/cards'],
+      label: 'Kartu QR',
+      icon: <IdentificationCard size={18} className="icon-pink" aria-hidden="true" />,
+      visible: isAdmin,
+      section: 'Data Master',
+    },
+    {
+      id: 'schedules',
+      href: isAdmin || isWakaKurikulum ? '/teaching-schedules' : '/teaching-schedules/recap',
+      matchPrefix: ['/teaching-schedules', '/picket-schedules'],
+      label: 'Jadwal & Piket',
+      icon: <CalendarCheck size={18} className="icon-pink" aria-hidden="true" />,
+      visible: isManager || isWakaKurikulum || isKepalaMadrasah,
+      section: 'Jadwal & Agenda',
+      children: scheduleSubItems,
     },
     {
       id: 'calendar',
@@ -287,19 +303,10 @@ function useNavModel() {
         isWakaKurikulum,
       section:
         isAdmin || isKepalaMadrasah || isWakaKurikulum
-          ? 'Manajemen'
+          ? 'Jadwal & Agenda'
           : currentUser.role === 'wali_kelas'
             ? 'Perwalian'
             : 'Menu Utama',
-    },
-    {
-      id: 'cards',
-      href: '/cards',
-      matchPrefix: ['/cards'],
-      label: 'Kartu QR',
-      icon: <IdentificationCard size={18} className="icon-pink" aria-hidden="true" />,
-      visible: isAdmin,
-      section: 'Manajemen',
     },
     {
       id: 'settings',

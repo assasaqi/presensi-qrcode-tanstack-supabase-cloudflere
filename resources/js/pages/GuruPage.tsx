@@ -10,6 +10,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MonthPickerInput } from '../components/DatePickerInput';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
+import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { StatusTag } from '../components/StatusTag';
 import { Head, useAppNavigation, usePage } from '../lib/navigation';
 import {
@@ -109,6 +110,7 @@ export default function GuruPage() {
 
   const [tab, setTab] = useState<GuruTab>(activeReportTab || 'daily');
   const [selectedMonth, setSelectedMonth] = useState(filters?.month ?? today.slice(0, 7));
+  const [dailySort, setDailySort] = useState<SortState<'date' | 'checkIn' | 'checkOut' | 'status' | 'notes'>>(null);
 
   useEffect(() => {
     setTab(activeReportTab || 'daily');
@@ -131,6 +133,24 @@ export default function GuruPage() {
   );
 
   const scheduleRows = teachingSchedules ?? [];
+  const sortedAttendances = useMemo(
+    () =>
+      sortRows(monthAttendances, dailySort, (rec, key) => {
+        switch (key) {
+          case 'date':
+            return rec.date;
+          case 'checkIn':
+            return rec.checkIn ?? '';
+          case 'checkOut':
+            return rec.checkOut ?? '';
+          case 'status':
+            return rec.status;
+          case 'notes':
+            return rec.notes ?? '';
+        }
+      }),
+    [monthAttendances, dailySort],
+  );
   const teacherChipStyle = useMemo(() => teacherToneStyle(teacher.id), [teacher.id]);
 
   const monthSummary = useMemo(() => {
@@ -243,6 +263,21 @@ export default function GuruPage() {
               {teacher.nip ? ` · PegID ${teacher.nip}` : ''}
             </div>
           </div>
+
+          {tab === 'daily' && actionsNode}
+
+          {tab === 'schedule' && (
+            <div className="page-actions panel-table-actions no-print">
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => window.print()}
+              >
+                <Printer size={16} className="icon-indigo" aria-hidden="true" />
+                <span>Cetak</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {tab !== 'schedule' && (
@@ -327,7 +362,6 @@ export default function GuruPage() {
           <section className="panel-table">
             <div className="panel-table-head">
               {filtersNode}
-              {actionsNode}
             </div>
 
             <div className="table-wrapper" tabIndex={0} role="region" aria-label="Riwayat kehadiran harian">
@@ -335,22 +369,22 @@ export default function GuruPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <th scope="col" style={{ inlineSize: '9rem' }}>Tanggal</th>
-                    <th scope="col" style={{ inlineSize: '6rem' }}>Masuk</th>
-                    <th scope="col" style={{ inlineSize: '6rem' }}>Pulang</th>
-                    <th scope="col" style={{ inlineSize: '8rem' }}>Status</th>
-                    <th scope="col" style={{ minInlineSize: '12rem' }}>Catatan</th>
+                    <SortableTh label="Tanggal" sortKey="date" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '12rem' }} />
+                    <SortableTh label="Masuk" sortKey="checkIn" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
+                    <SortableTh label="Pulang" sortKey="checkOut" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
+                    <SortableTh label="Status" sortKey="status" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
+                    <SortableTh label="Catatan" sortKey="notes" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
                   </tr>
                 </thead>
                 <tbody>
-                  {monthAttendances.length === 0 ? (
+                  {sortedAttendances.length === 0 ? (
                     <tr>
                       <td colSpan={6} style={{ textAlign: 'center', padding: '1.5rem' }}>
                         Belum ada catatan kehadiran pada bulan ini.
                       </td>
                     </tr>
                   ) : (
-                    monthAttendances.map((rec, idx) => (
+                    sortedAttendances.map((rec, idx) => (
                       <tr key={rec.id}>
                         <td className="num">{idx + 1}</td>
                         <td className="num" style={{ fontWeight: 600 }}>{formatDisplayDate(rec.date)}</td>
@@ -382,16 +416,6 @@ export default function GuruPage() {
               <div>
                 <h2 className="panel-table-title">Jadwal Mingguan</h2>
                 <div className="cell-sub">{teacherIdentity}</div>
-              </div>
-              <div className="page-actions panel-table-actions">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => window.print()}
-                >
-                  <Printer size={16} className="icon-indigo" aria-hidden="true" />
-                  <span>Cetak</span>
-                </button>
               </div>
             </div>
 

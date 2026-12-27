@@ -522,15 +522,18 @@ interface ClassInput {
 async function validateClassInput(ctx: Ctx, data: Data): Promise<ClassInput> {
   const academicYearId = intOrNull(data.academic_year_id);
   const name = text(data, 'name');
-  const level = text(data, 'level');
+  const rawLevel = text(data, 'level');
+  const level = /^\d+$/.test(rawLevel) ? String(Number(rawLevel)) : '';
   const homeroomTeacherId = intOrNull(data.homeroom_teacher_id);
   const errors: Record<string, string> = {};
 
   if (academicYearId === null) errors.academic_year_id = 'Tahun ajaran wajib dipilih.';
   if (name === '') errors.name = 'Nama kelas wajib diisi.';
   else if (name.length > 40) errors.name = 'Nama kelas maksimal 40 karakter.';
-  if (level === '') errors.level = 'Tingkat wajib diisi.';
-  else if (level.length > 20) errors.level = 'Tingkat maksimal 20 karakter.';
+  if (rawLevel === '') errors.level = 'Tingkat wajib diisi.';
+  else if (level === '' || Number(level) < 1 || Number(level) > 12) {
+    errors.level = 'Tingkat harus berupa angka antara 1 sampai 12.';
+  }
   if (Object.keys(errors).length > 0) failure(errors);
 
   const { data: year, error: yearErr } = await ctx.db.from('academic_years').select('id').eq('id', academicYearId).maybeSingle();

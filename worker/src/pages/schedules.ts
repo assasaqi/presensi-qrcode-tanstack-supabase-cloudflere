@@ -4,7 +4,7 @@ import { selectAll } from '../db';
 import { teacherPositionLabel } from '../serialize';
 import { DAY_LABELS } from '../time';
 import type { TeacherRow, TeachingScheduleRow } from '../types';
-import { baseProps } from './shared';
+import { baseProps, compareClassOrder, sortClasses } from './shared';
 
 interface ScheduleWithTeacher extends TeachingScheduleRow {
   teachers?: { name: string; nip: string | null; position?: string; is_active: boolean } | { name: string; nip: string | null; position?: string; is_active: boolean }[] | null;
@@ -54,12 +54,13 @@ export async function renderTeachingSchedules(ctx: Ctx): Promise<Record<string, 
   );
 
   const activeYear = await activeAcademicYearRow(ctx.db);
-  let classQuery = ctx.db.from('classes').select('name, id').order('name').order('id');
+  let classQuery = ctx.db.from('classes').select('name, level, id').order('name').order('id');
   if (activeYear) classQuery = classQuery.eq('academic_year_id', activeYear.id);
   const { data: classRows } = await classQuery;
+  const sortedClassRows = sortClasses((classRows ?? []) as { name: string; level?: string; id: number }[]);
   const seen = new Set<string>();
   const classes: string[] = [];
-  for (const row of (classRows ?? []) as { name: string }[]) {
+  for (const row of sortedClassRows) {
     if (!seen.has(row.name)) {
       seen.add(row.name);
       classes.push(row.name);
@@ -155,7 +156,7 @@ export async function renderTeachingScheduleRecap(ctx: Ctx): Promise<Record<stri
     }
 
     const classList = Array.from(classesMap.values())
-      .sort((a, b) => a.name.localeCompare(b.name, 'id', { numeric: true }))
+      .sort((a, b) => compareClassOrder({ name: a.name }, { name: b.name }))
       .map((cls) => ({
         name: cls.name,
         totalHours: cls.totalHours,

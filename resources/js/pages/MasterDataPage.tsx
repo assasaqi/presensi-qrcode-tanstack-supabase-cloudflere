@@ -17,6 +17,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { NativeDialog } from '../components/NativeDialog';
 import { QrCodeImage } from '../components/QrCodeImage';
 import { RowActionMenu } from '../components/RowActionMenu';
+import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { downloadQrCardImage } from '../services/qrCardCanvas';
 import {
@@ -136,6 +137,26 @@ const MTS_TUGAS_TAMBAHAN_VALUE_SET = new Set(
   MTS_TUGAS_TAMBAHAN_GROUPS.flatMap((group) => group.options.map((opt) => opt.value.toLowerCase())),
 );
 
+const ROMAN_CLASS_LEVEL_MAP: Record<string, string> = {
+  I: '1',
+  II: '2',
+  III: '3',
+  IV: '4',
+  V: '5',
+  VI: '6',
+  VII: '7',
+  VIII: '8',
+  IX: '9',
+  X: '10',
+  XI: '11',
+  XII: '12',
+};
+
+function formatNumericClassLevel(raw: string): string {
+  const clean = raw.trim().toUpperCase();
+  return ROMAN_CLASS_LEVEL_MAP[clean] ?? raw.trim();
+}
+
 export default function MasterDataPage() {
   const { props } = usePage<MasterDataProps>();
   const { mutate } = useAppNavigation();
@@ -166,6 +187,9 @@ export default function MasterDataPage() {
   const [importError, setImportError] = useState<string | null>(null);
   const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
   const [printQrCodes, setPrintQrCodes] = useState<Record<string, string>>({});
+  const [studentSort, setStudentSort] = useState<SortState<'name' | 'nisn' | 'gender' | 'className' | 'status'>>(null);
+  const [teacherSort, setTeacherSort] = useState<SortState<'name' | 'pegId' | 'position' | 'tasks' | 'status'>>(null);
+  const [classSort, setClassSort] = useState<SortState<'name' | 'level' | 'year' | 'wali'>>(null);
 
   useEffect(() => {
     setTab(isWali ? 'cards' : initialTab || 'students');
@@ -213,7 +237,7 @@ export default function MasterDataPage() {
   const classForm = useForm({
     academic_year_id: activeAcademicYear?.id ? String(activeAcademicYear.id) : String(academicYears[0]?.id ?? ''),
     name: '',
-    level: 'VII',
+    level: '7',
     homeroom_teacher_id: teachers[0]?.id ? String(teachers[0].id) : '',
   });
 
@@ -226,19 +250,77 @@ export default function MasterDataPage() {
 
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return students.filter((s) => {
+    const matched = students.filter((s) => {
       if (studentClassFilter !== 'all' && String(s.classId) !== studentClassFilter) return false;
       if (q && !s.name.toLowerCase().includes(q) && !s.nisn.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [students, search, studentClassFilter]);
+    return sortRows(matched, studentSort, (s, key) => {
+      switch (key) {
+        case 'name':
+          return s.name;
+        case 'nisn':
+          return s.nisn;
+        case 'gender':
+          return s.gender;
+        case 'className':
+          return classMap.get(s.classId)?.name ?? '';
+        case 'status':
+          return s.isActive ? 'Aktif' : 'Nonaktif';
+      }
+    });
+  }, [students, search, studentClassFilter, studentSort, classMap]);
 
   const filteredTeachers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return teachers.filter(
+    const matched = teachers.filter(
       (t) => !q || t.name.toLowerCase().includes(q) || t.nip.toLowerCase().includes(q),
     );
-  }, [teachers, search]);
+    return sortRows(matched, teacherSort, (t, key) => {
+      switch (key) {
+        case 'name':
+          return t.name;
+        case 'pegId':
+          return t.nip || t.nuptk || '';
+        case 'position':
+          return t.position;
+        case 'tasks':
+          return (t.additionalTasks ?? []).join(', ');
+        case 'status':
+          return t.isActive ? 'Aktif' : 'Nonaktif';
+      }
+    });
+  }, [teachers, search, teacherSort]);
+
+  const filteredClasses = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const matched = !q
+      ? classes
+      : classes.filter((c) => {
+          const homeroomName = (c.homeroomTeacherId ? teacherMap.get(c.homeroomTeacherId)?.name : '') ?? '';
+          return (
+            c.name.toLowerCase().includes(q) ||
+            c.level.toLowerCase().includes(q) ||
+            homeroomName.toLowerCase().includes(q)
+          );
+        });
+    return sortRows(matched, classSort, (c, key) => {
+      switch (key) {
+        case 'name':
+          return c.name;
+        case 'level': {
+          const numLevel = Number(formatNumericClassLevel(c.level));
+          return Number.isFinite(numLevel) ? numLevel : c.level;
+        }
+        case 'year': {
+          const y = yearMap.get(c.academicYearId);
+          return y ? `${y.name} (${y.semester})` : '';
+        }
+        case 'wali':
+          return c.homeroomTeacherId ? teacherMap.get(c.homeroomTeacherId)?.name ?? '' : '';
+      }
+    });
+  }, [classes, search, classSort, teacherMap, yearMap]);
 
   const studentTotalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
   const teacherTotalPages = Math.max(1, Math.ceil(filteredTeachers.length / PAGE_SIZE));
@@ -379,7 +461,7 @@ export default function MasterDataPage() {
     classForm.setData({
       academic_year_id: String(activeAcademicYear?.id ?? academicYears[0]?.id ?? ''),
       name: '',
-      level: 'VII',
+      level: '7',
       homeroom_teacher_id: teachers[0]?.id ? String(teachers[0].id) : '',
     });
     setClassModalOpen(true);
@@ -390,7 +472,7 @@ export default function MasterDataPage() {
     classForm.setData({
       academic_year_id: String(c.academicYearId),
       name: c.name,
-      level: c.level,
+      level: formatNumericClassLevel(c.level),
       homeroom_teacher_id: c.homeroomTeacherId ? String(c.homeroomTeacherId) : '',
     });
     setClassModalOpen(true);
@@ -524,6 +606,131 @@ export default function MasterDataPage() {
           <div>
             <h1 className="page-title">{pageTitle}</h1>
           </div>
+
+          {!isWali && tab === 'students' && (
+            <div className="page-actions panel-table-actions no-print">
+              <a
+                href="/import-template/students"
+                className="btn btn-sm"
+                aria-label="Unduh Template Excel Siswa"
+                title="Template Excel"
+              >
+                <md-ripple />
+                <DownloadSimple size={16} className="icon-green" aria-hidden="true" />
+                <span>Template Excel</span>
+              </a>
+
+              <input
+                ref={studentImportRef}
+                type="file"
+                accept=".xlsx,.csv"
+                className="visually-hidden"
+                onChange={(e) => handleImportUpload('students', e.currentTarget)}
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => studentImportRef.current?.click()}
+                aria-label="Impor Excel atau CSV Siswa"
+                title="Impor Excel/CSV"
+              >
+                <md-ripple />
+                <UploadSimple size={16} className="icon-teal" aria-hidden="true" />
+                <span>Impor</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={openStudentCreate}
+                aria-label="Tambah Siswa"
+                title="Tambah Siswa"
+              >
+                <md-ripple />
+                <Plus size={16} aria-hidden="true" />
+                <span>Tambah Siswa</span>
+              </button>
+            </div>
+          )}
+
+          {!isWali && tab === 'teachers' && !isWakaOnly && (
+            <div className="page-actions panel-table-actions no-print">
+              <a
+                href="/import-template/teachers"
+                className="btn btn-sm"
+                aria-label="Unduh Template Excel Guru"
+                title="Template Excel"
+              >
+                <md-ripple />
+                <DownloadSimple size={16} className="icon-green" aria-hidden="true" />
+                <span>Template Excel</span>
+              </a>
+
+              <input
+                ref={teacherImportRef}
+                type="file"
+                accept=".xlsx,.csv"
+                className="visually-hidden"
+                onChange={(e) => handleImportUpload('teachers', e.currentTarget)}
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => teacherImportRef.current?.click()}
+                aria-label="Impor Excel atau CSV Guru"
+                title="Impor Excel/CSV"
+              >
+                <md-ripple />
+                <UploadSimple size={16} className="icon-teal" aria-hidden="true" />
+                <span>Impor</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={openTeacherCreate}
+                aria-label="Tambah Guru"
+                title="Tambah Guru"
+              >
+                <md-ripple />
+                <Plus size={16} aria-hidden="true" />
+                <span>Tambah Guru</span>
+              </button>
+            </div>
+          )}
+
+          {!isWali && tab === 'classes' && (
+            <div className="page-actions panel-table-actions no-print">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={openClassCreate}
+                aria-label="Tambah Kelas"
+                title="Tambah Kelas"
+              >
+                <md-ripple />
+                <Plus size={16} aria-hidden="true" />
+                <span>Tambah Kelas</span>
+              </button>
+            </div>
+          )}
+
+          {tab === 'cards' && (
+            <div className="page-actions panel-table-actions no-print">
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={cardEntities.length === 0}
+                onClick={() => setPrintPreviewOpen(true)}
+                aria-label="Pratinjau PDF Kartu QR"
+                title="Pratinjau PDF Kartu QR"
+              >
+                <md-ripple />
+                <FilePdf size={16} className="icon-red" aria-hidden="true" />
+                <span>Pratinjau PDF</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {!isWali && tab === 'students' && (
@@ -559,50 +766,6 @@ export default function MasterDataPage() {
                   />
                 </search>
               </div>
-
-              <div className="page-actions panel-table-actions no-print">
-                <a
-                  href="/import-template/students"
-                  className="btn btn-sm"
-                  aria-label="Unduh Template Excel Siswa"
-                  title="Template Excel"
-                >
-                  <md-ripple />
-                  <DownloadSimple size={16} className="icon-green" aria-hidden="true" />
-                  <span>Template Excel</span>
-                </a>
-
-                <input
-                  ref={studentImportRef}
-                  type="file"
-                  accept=".xlsx,.csv"
-                  className="visually-hidden"
-                  onChange={(e) => handleImportUpload('students', e.currentTarget)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => studentImportRef.current?.click()}
-                  aria-label="Impor Excel atau CSV Siswa"
-                  title="Impor Excel/CSV"
-                >
-                  <md-ripple />
-                  <UploadSimple size={16} className="icon-teal" aria-hidden="true" />
-                  <span>Impor</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={openStudentCreate}
-                  aria-label="Tambah Siswa"
-                  title="Tambah Siswa"
-                >
-                  <md-ripple />
-                  <Plus size={16} aria-hidden="true" />
-                  <span>Tambah Siswa</span>
-                </button>
-              </div>
             </div>
 
             <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabel data siswa">
@@ -610,12 +773,12 @@ export default function MasterDataPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <th scope="col" style={{ minInlineSize: '12rem' }}>Nama</th>
-                    <th scope="col" style={{ inlineSize: '8.5rem' }}>NISN</th>
-                    <th scope="col" className="col-num-center" style={{ inlineSize: '4.25rem' }}>L/P</th>
-                    <th scope="col" style={{ inlineSize: '6.5rem' }}>Kelas</th>
-                    <th scope="col" style={{ inlineSize: '6.5rem' }}>Status</th>
-                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap' }}>Aksi</th>
+                    <SortableTh label="Nama" sortKey="name" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
+                    <SortableTh label="NISN" sortKey="nisn" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem' }} />
+                    <SortableTh label="Jenis Kelamin" sortKey="gender" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '8.5rem' }} />
+                    <SortableTh label="Kelas" sortKey="className" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
+                    <SortableTh label="Status" sortKey="status" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
+                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap', minInlineSize: '7rem' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -743,52 +906,6 @@ export default function MasterDataPage() {
                   />
                 </search>
               </div>
-
-              {!isWakaOnly && (
-                <div className="page-actions panel-table-actions no-print">
-                  <a
-                    href="/import-template/teachers"
-                    className="btn btn-sm"
-                    aria-label="Unduh Template Excel Guru"
-                    title="Template Excel"
-                  >
-                    <md-ripple />
-                    <DownloadSimple size={16} className="icon-green" aria-hidden="true" />
-                    <span>Template Excel</span>
-                  </a>
-
-                  <input
-                    ref={teacherImportRef}
-                    type="file"
-                    accept=".xlsx,.csv"
-                    className="visually-hidden"
-                    onChange={(e) => handleImportUpload('teachers', e.currentTarget)}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => teacherImportRef.current?.click()}
-                    aria-label="Impor Excel atau CSV Guru"
-                    title="Impor Excel/CSV"
-                  >
-                    <md-ripple />
-                    <UploadSimple size={16} className="icon-teal" aria-hidden="true" />
-                    <span>Impor</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={openTeacherCreate}
-                    aria-label="Tambah Guru"
-                    title="Tambah Guru"
-                  >
-                    <md-ripple />
-                    <Plus size={16} aria-hidden="true" />
-                    <span>Tambah Guru</span>
-                  </button>
-                </div>
-              )}
             </div>
 
             <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabel data guru">
@@ -796,12 +913,12 @@ export default function MasterDataPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <th scope="col" style={{ minInlineSize: '12rem' }}>Nama</th>
-                    <th scope="col" style={{ inlineSize: '8.5rem' }}>PegID</th>
-                    <th scope="col" style={{ minInlineSize: '9rem' }}>Jabatan</th>
-                    <th scope="col" style={{ minInlineSize: '9.5rem' }}>Tugas Tambahan</th>
-                    <th scope="col" style={{ inlineSize: '6.5rem' }}>Status</th>
-                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap' }}>Aksi</th>
+                    <SortableTh label="Nama" sortKey="name" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '17rem' }} />
+                    <SortableTh label="PegID" sortKey="pegId" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem' }} />
+                    <SortableTh label="Jabatan" sortKey="position" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '13rem' }} />
+                    <SortableTh label="Tugas Tambahan" sortKey="tasks" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '15rem' }} />
+                    <SortableTh label="Status" sortKey="status" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
+                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap', minInlineSize: '7rem' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -961,20 +1078,6 @@ export default function MasterDataPage() {
                   />
                 </search>
               </div>
-
-              <div className="page-actions panel-table-actions no-print">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={openClassCreate}
-                  aria-label="Tambah Kelas"
-                  title="Tambah Kelas"
-                >
-                  <md-ripple />
-                  <Plus size={16} aria-hidden="true" />
-                  <span>Tambah Kelas</span>
-                </button>
-              </div>
             </div>
 
             <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabel daftar kelas">
@@ -982,49 +1085,29 @@ export default function MasterDataPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <th scope="col" style={{ inlineSize: '8rem' }}>Kelas</th>
-                    <th scope="col" style={{ inlineSize: '7rem' }}>Tingkat</th>
-                    <th scope="col" style={{ inlineSize: '12rem' }}>Tahun Ajaran</th>
-                    <th scope="col" style={{ minInlineSize: '12rem' }}>Wali Kelas</th>
-                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap' }}>Aksi</th>
+                    <SortableTh label="Kelas" sortKey="name" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '9rem' }} />
+                    <SortableTh label="Tingkat" sortKey="level" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
+                    <SortableTh label="Tahun Ajaran" sortKey="year" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '13rem' }} />
+                    <SortableTh label="Wali Kelas" sortKey="wali" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
+                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap', minInlineSize: '7rem' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {classes.filter((c) => {
-                    const q = search.trim().toLowerCase();
-                    if (!q) return true;
-                    const homeroomName = (c.homeroomTeacherId ? teacherMap.get(c.homeroomTeacherId)?.name : '') ?? '';
-                    return (
-                      c.name.toLowerCase().includes(q) ||
-                      c.level.toLowerCase().includes(q) ||
-                      homeroomName.toLowerCase().includes(q)
-                    );
-                  }).length === 0 ? (
+                  {filteredClasses.length === 0 ? (
                     <tr>
                       <td colSpan={6} style={{ textAlign: 'center', padding: '1.5rem' }}>
                         Belum ada data kelas yang cocok.
                       </td>
                     </tr>
                   ) : (
-                    classes
-                      .filter((c) => {
-                        const q = search.trim().toLowerCase();
-                        if (!q) return true;
-                        const homeroomName = (c.homeroomTeacherId ? teacherMap.get(c.homeroomTeacherId)?.name : '') ?? '';
-                        return (
-                          c.name.toLowerCase().includes(q) ||
-                          c.level.toLowerCase().includes(q) ||
-                          homeroomName.toLowerCase().includes(q)
-                        );
-                      })
-                      .map((c, idx) => {
+                    filteredClasses.map((c, idx) => {
                         const y = yearMap.get(c.academicYearId);
                         const homeroom = c.homeroomTeacherId ? teacherMap.get(c.homeroomTeacherId) : null;
                         return (
                           <tr key={c.id}>
                             <td className="num">{idx + 1}</td>
                             <td style={{ fontWeight: 700 }}>{c.name}</td>
-                            <td>{c.level}</td>
+                            <td className="num">{formatNumericClassLevel(c.level)}</td>
                             <td>{y ? `${y.name} (${y.semester})` : '-'}</td>
                             <td>{homeroom?.name ?? 'Belum ditentukan'}</td>
                             <td className="col-num-right" style={{ whiteSpace: 'nowrap' }}>
@@ -1108,21 +1191,6 @@ export default function MasterDataPage() {
                   </div>
                 )}
               </div>
-
-              <div className="page-actions panel-table-actions no-print">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={cardEntities.length === 0}
-                  onClick={() => setPrintPreviewOpen(true)}
-                  aria-label="Pratinjau PDF Kartu QR"
-                  title="Pratinjau PDF Kartu QR"
-                >
-                  <md-ripple />
-                  <FilePdf size={16} className="icon-red" aria-hidden="true" />
-                  <span>Pratinjau PDF</span>
-                </button>
-              </div>
             </div>
 
             <div className="panel-table-card-body">
@@ -1133,22 +1201,24 @@ export default function MasterDataPage() {
               ) : (
                 <div className="qr-card-grid">
                   {cardEntities.map((card) => (
-                    <article key={`${effectiveCardTarget}-${card.id}`} className="qr-id-card">
-                      <div className="qr-id-card-banner">
-                        <span>{schoolSetting?.name || 'PresensiQR'}</span>
-                        <span>{card.badge}</span>
-                      </div>
-                      <div className="qr-id-card-body">
-                        <div className="qr-id-card-qr">
-                          <QrCodeImage value={card.qrToken} size={156} label={`QR ${card.name}`} />
+                    <div key={`${effectiveCardTarget}-${card.id}`} className="qr-card-item">
+                      <article className="qr-id-card">
+                        <div className="qr-id-card-banner">
+                          <span>{schoolSetting?.name || 'PresensiQR'}</span>
+                          <span>{card.badge}</span>
                         </div>
-                        <div className="qr-id-card-meta">
-                          <div className="qr-id-card-name">{card.name}</div>
-                          <div className="qr-id-card-sub">{card.sub}</div>
-                          <div className="qr-id-card-id mono">{card.identifier}</div>
+                        <div className="qr-id-card-body">
+                          <div className="qr-id-card-qr">
+                            <QrCodeImage value={card.qrToken} size={118} label={`QR ${card.name}`} />
+                          </div>
+                          <div className="qr-id-card-meta">
+                            <div className="qr-id-card-name">{card.name}</div>
+                            <div className="qr-id-card-sub">{card.sub}</div>
+                            <div className="qr-id-card-id mono">{card.identifier}</div>
+                          </div>
                         </div>
-                      </div>
-                      <div className="qr-id-card-foot">Pindai kartu ini di perangkat PresensiQR</div>
+                        <div className="qr-id-card-foot">Pindai kartu ini di perangkat PresensiQR</div>
+                      </article>
                       {!isWali && (
                         <div className="qr-id-card-actions no-print">
                           <button
@@ -1197,7 +1267,7 @@ export default function MasterDataPage() {
                           </button>
                         </div>
                       )}
-                    </article>
+                    </div>
                   ))}
                 </div>
               )}
@@ -1640,13 +1710,18 @@ export default function MasterDataPage() {
                 <label htmlFor="cl-level">Tingkat</label>
                 <input
                   id="cl-level"
-                  type="text"
-                  className="control-input"
-                  placeholder="VII / VIII / IX"
+                  type="number"
+                  min={1}
+                  max={12}
+                  step={1}
+                  inputMode="numeric"
+                  className="control-input num"
+                  placeholder="Contoh: 7, 8, atau 9"
                   value={classForm.data.level}
                   onChange={(e) => classForm.setData('level', e.target.value)}
                   required
                 />
+                {classForm.errors.level && <div className="error-msg">{classForm.errors.level}</div>}
               </div>
             </div>
             <div className="field">

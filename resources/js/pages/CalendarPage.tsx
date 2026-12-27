@@ -578,10 +578,15 @@ export default function CalendarPage() {
                   type="button"
                   className={`btn btn-sm calendar-page-agenda-btn${agendaOpen ? ' is-active' : ''}`}
                   aria-pressed={agendaOpen}
+                  aria-label={agendaOpen ? 'Tampilkan tampilan kalender' : 'Tampilkan daftar agenda'}
                   onClick={() => setAgendaOpen((open) => !open)}
                 >
-                  <CalendarDots size={16} aria-hidden="true" />
-                  <span>Agenda</span>
+                  {agendaOpen ? (
+                    <CalendarBlank size={16} aria-hidden="true" />
+                  ) : (
+                    <CalendarDots size={16} aria-hidden="true" />
+                  )}
+                  <span>{agendaOpen ? 'Kalender' : 'Agenda'}</span>
                   <span className="calendar-agenda-badge num">{yearHolidays.length + yearEvents.length}</span>
                 </button>
               </div>

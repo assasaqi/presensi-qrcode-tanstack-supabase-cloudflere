@@ -285,11 +285,11 @@ export default function DashboardPage() {
               <thead>
                 <tr>
                   <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                  <SortableTh label="Nama" sortKey="name" sort={sort} onToggle={toggleSort} />
-                  <SortableTh label={groupLabel} sortKey="group" sort={sort} onToggle={toggleSort} />
-                  <SortableTh label="Masuk" sortKey="checkIn" sort={sort} onToggle={toggleSort} />
-                  <SortableTh label="Pulang" sortKey="checkOut" sort={sort} onToggle={toggleSort} />
-                  <SortableTh label="Status" sortKey="status" sort={sort} onToggle={toggleSort} />
+                  <SortableTh label="Nama" sortKey="name" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '16rem' }} />
+                  <SortableTh label={groupLabel} sortKey="group" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '12rem' }} />
+                  <SortableTh label="Masuk" sortKey="checkIn" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '6.5rem' }} />
+                  <SortableTh label="Pulang" sortKey="checkOut" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '6.5rem' }} />
+                  <SortableTh label="Status" sortKey="status" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '8.5rem' }} />
                 </tr>
               </thead>
               <tbody>

@@ -10,7 +10,7 @@ import {
 } from '../serialize';
 import { nowInTz } from '../time';
 import type { AttendanceRow, AttendanceRuleRow, StudentRow, TeacherRow } from '../types';
-import { baseProps, loadTeachers, mapClass, type ClassWithTeacher } from './shared';
+import { baseProps, loadTeachers, mapClass, sortClasses, type ClassWithTeacher } from './shared';
 
 export async function renderDashboard(ctx: Ctx): Promise<Record<string, unknown>> {
   const user = ctx.user!;
@@ -20,17 +20,18 @@ export async function renderDashboard(ctx: Ctx): Promise<Record<string, unknown>
   const homeroomClassIds = user.homeroomClassIds;
   const isWali = user.role === 'wali_kelas';
 
-  const classes = await selectAll<ClassWithTeacher>(() => {
-    let q = ctx.db
-      .from('classes')
-      .select('*, teachers!homeroom_teacher_id(name, nip)')
-      .order('level')
-      .order('name')
-      .order('id');
-    if (activeYear) q = q.eq('academic_year_id', activeYear.id);
-    if (isWali) q = q.in('id', homeroomClassIds.length ? homeroomClassIds : [-1]);
-    return q as never;
-  });
+  const classes = sortClasses(
+    await selectAll<ClassWithTeacher>(() => {
+      let q = ctx.db
+        .from('classes')
+        .select('*, teachers!homeroom_teacher_id(name, nip)')
+        .order('name')
+        .order('id');
+      if (activeYear) q = q.eq('academic_year_id', activeYear.id);
+      if (isWali) q = q.in('id', homeroomClassIds.length ? homeroomClassIds : [-1]);
+      return q as never;
+    }),
+  );
   const visibleClassIds = classes.map((c) => Number(c.id));
 
   const students = await selectAll<StudentRow>(() => {

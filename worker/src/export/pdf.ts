@@ -8,12 +8,12 @@ const PT = 0.352778; // mm per point
 type RGB = [number, number, number];
 
 const COLOR = {
-  kopBlue: [11, 87, 208] as RGB,
-  text: [31, 31, 31] as RGB,
-  gray: [68, 71, 70] as RGB,
-  border: [196, 199, 197] as RGB,
-  headFill: [240, 244, 249] as RGB,
-  evenFill: [250, 251, 253] as RGB,
+  kopGreen: [27, 94, 32] as RGB,
+  text: [17, 24, 39] as RGB,
+  gray: [75, 85, 99] as RGB,
+  border: [148, 163, 184] as RGB,
+  headFill: [241, 245, 249] as RGB,
+  evenFill: [249, 250, 251] as RGB,
   white: [255, 255, 255] as RGB,
   offHeadFill: [252, 232, 230] as RGB,
   offHeadText: [197, 34, 31] as RGB,
@@ -34,11 +34,11 @@ function clean(value: unknown): string {
   return String(value).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 }
 
-/** Ganti karakter di luar Latin-1 yang tidak didukung font standar PDF. */
+/** Ganti karakter di luar Latin-1 yang tidak didukung font standar WinAnsi PDF. */
 function pdfSafe(value: string): string {
   return value
-    .replace(/\u2014/g, '—')
-    .replace(/\u2013/g, '–')
+    .replace(/\u2014/g, ' - ')
+    .replace(/\u2013/g, '-')
     .replace(/\u2026/g, '...')
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"');
@@ -72,25 +72,36 @@ function computeColWidths(
   contentW: number,
   fontSize: number,
 ): { widths: number[]; wrappable: boolean[] } {
-  const padX = 1.6;
+  const padX = 2.0;
   const n = headers.length;
-  const flexNames = new Set(['Nama', 'Nama Guru', 'Nama Siswa', 'Catatan', 'Jabatan', 'Kelas', 'Mapel', 'Keterangan']);
+  const flexNames = new Set([
+    'Nama',
+    'Nama Guru',
+    'Nama Siswa',
+    'Catatan',
+    'Jabatan',
+    'Kelas',
+    'Mapel',
+    'Keterangan',
+  ]);
   const wrappable = headers.map((h) => flexNames.has(h));
 
   doc.setFontSize(fontSize);
   doc.setFont('helvetica', 'bold');
-  const headerW = headers.map((h) => doc.getTextWidth(pdfSafe(h)) + 2 * padX + 0.8);
+  const headerW = headers.map((h) => doc.getTextWidth(pdfSafe(h)) + 2 * padX + 1.0);
   doc.setFont('helvetica', 'normal');
   const desired = headerW.slice();
   for (const row of rows) {
     for (let i = 0; i < n && i < row.length; i++) {
       const w = doc.getTextWidth(pdfSafe(clean(row[i])));
-      if (w > 0) desired[i] = Math.max(desired[i], w + 2 * padX + 0.6);
+      if (w > 0) desired[i] = Math.max(desired[i], w + 2 * padX + 0.8);
     }
   }
-  for (let i = 0; i < n; i++) desired[i] = Math.min(desired[i], contentW * 0.45);
+  for (let i = 0; i < n; i++) {
+    desired[i] = Math.max(headerW[i], Math.min(desired[i], contentW * 0.44));
+  }
 
-  const minW = headers.map((_, i) => (wrappable[i] ? headerW[i] : desired[i]));
+  const minW = headers.map((_, i) => Math.max(headerW[i], wrappable[i] ? headerW[i] : desired[i]));
   let total = desired.reduce((a, b) => a + b, 0);
 
   if (total < contentW) {
@@ -109,11 +120,10 @@ function computeColWidths(
     } else {
       for (let i = 0; i < n; i++) desired[i] = minW[i];
       excess -= totalCap;
-      const floor = 5;
-      const cap2 = desired.map((w) => Math.max(0, w - floor));
+      const cap2 = desired.map((w, i) => Math.max(0, w - headerW[i]));
       const sum2 = cap2.reduce((a, b) => a + b, 0);
       if (sum2 > 0) {
-        for (let i = 0; i < n; i++) desired[i] -= Math.min(desired[i] - floor, (excess * cap2[i]) / sum2);
+        for (let i = 0; i < n; i++) desired[i] -= Math.min(cap2[i], (excess * cap2[i]) / sum2);
       }
     }
   }
@@ -188,13 +198,16 @@ function renderTable(doc: jsPDF, o: TableOptions): number {
       y = o.marginTop;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
-      setColor(doc, 'setTextColor', COLOR.kopBlue);
+      setColor(doc, 'setTextColor', COLOR.kopGreen);
       doc.text(pdfSafe(o.contTitle), o.marginLeft, y, { baseline: 'top' });
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6.5);
+      doc.setFontSize(7);
       setColor(doc, 'setTextColor', COLOR.gray);
-      doc.text(pdfSafe(o.contSubtitle), o.marginLeft, y + 4.3, { baseline: 'top' });
-      y += 6.4;
+      doc.text(pdfSafe(o.contSubtitle), o.marginLeft, y + 4.2, { baseline: 'top' });
+      setColor(doc, 'setDrawColor', COLOR.border);
+      doc.setLineWidth(0.2);
+      doc.line(o.marginLeft, y + 7.2, o.marginLeft + o.contentW, y + 7.2);
+      y += 8.6;
       drawRow(o.headers, 'head', 0);
     }
 
@@ -229,7 +242,7 @@ function renderTable(doc: jsPDF, o: TableOptions): number {
         doc.rect(x, y, w, rowH, 'F');
       }
       setColor(doc, 'setDrawColor', COLOR.border);
-      doc.setLineWidth(0.4);
+      doc.setLineWidth(0.2);
       doc.rect(x, y, w, rowH, 'S');
 
       let align: 'left' | 'center' | 'right' = 'left';
@@ -273,7 +286,7 @@ function renderTable(doc: jsPDF, o: TableOptions): number {
       drawRow(o.headers, 'head', 0);
     }
     setColor(doc, 'setDrawColor', COLOR.border);
-    doc.setLineWidth(0.4);
+    doc.setLineWidth(0.2);
     doc.rect(o.left, y, o.colWidths.reduce((a, b) => a + b, 0), rowH, 'S');
     setColor(doc, 'setTextColor', COLOR.text);
     doc.text(emptyCells[0], o.left + o.contentW / 2, y + rowH / 2, { align: 'center', baseline: 'middle' });
@@ -292,73 +305,80 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const matrix = Boolean(page.isMatrix);
-  const margin = matrix ? { t: 10, b: 10, l: 8, r: 8 } : { t: 12, b: 12, l: 12, r: 12 };
+  const margin = matrix ? { t: 12, b: 15, l: 12, r: 12 } : { t: 14, b: 16, l: 15, r: 15 };
   const contentW = pageW - margin.l - margin.r;
   const bottomY = pageH - margin.b;
   const compact = opts.compact;
 
   let y = margin.t;
 
-  // ---------- Kop sekolah ----------
-  const logoSize = compact ? 10.6 : 12.2;
-  let textX = margin.l;
+  // ---------- Kop sekolah (standar Tata Naskah Dinas) ----------
+  const logoSize = matrix ? 13 : 15;
+  const hasLogo = Boolean(payload.logo);
   if (payload.logo) {
     try {
       doc.addImage(payload.logo.dataUrl, payload.logo.format, margin.l, y, logoSize, logoSize);
-      textX = margin.l + logoSize + 2.8;
     } catch {
-      textX = margin.l;
+      // abaikan gagal gambar logo
     }
   }
-  const kopTitleSize = compact ? 9.8 : 11.3;
-  const kopMetaSize = 7.1;
-  const maxTextW = pageW - margin.r - textX;
+  const kopTitleSize = matrix ? 11.5 : 13;
+  const kopMetaSize = matrix ? 7.8 : 8.4;
+  const sidePad = hasLogo ? logoSize + 4 : 0;
+  const kopTextMaxW = contentW - sidePad * 2;
+  const kopCenterX = pageW / 2;
+
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(kopTitleSize);
-  setColor(doc, 'setTextColor', COLOR.kopBlue);
-  const nameLines = splitLines(doc, payload.setting.name, maxTextW);
-  let ty = y;
+  setColor(doc, 'setTextColor', COLOR.kopGreen);
+  const nameLines = splitLines(doc, payload.setting.name.toUpperCase(), Math.max(kopTextMaxW, 80));
+  let ty = y + 0.5;
   for (const line of nameLines) {
-    doc.text(line, textX, ty, { baseline: 'top' });
-    ty += kopTitleSize * PT * 1.2;
+    doc.text(line, kopCenterX, ty, { align: 'center', baseline: 'top' });
+    ty += kopTitleSize * PT * 1.25;
   }
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(kopMetaSize);
   setColor(doc, 'setTextColor', COLOR.gray);
-  const addressLine = `${payload.setting.address || `NPSN: ${payload.setting.npsn}`} | NPSN: ${payload.setting.npsn}`;
-  const addrLines = splitLines(doc, addressLine, maxTextW);
-  ty += 0.6;
+  const addressLine = `${payload.setting.address || `NPSN: ${payload.setting.npsn}`}${
+    payload.setting.address && payload.setting.npsn ? ` · NPSN: ${payload.setting.npsn}` : ''
+  }`;
+  const addrLines = splitLines(doc, addressLine, Math.max(kopTextMaxW, 80));
+  ty += 0.8;
   for (const line of addrLines) {
-    doc.text(line, textX, ty, { baseline: 'top' });
+    doc.text(line, kopCenterX, ty, { align: 'center', baseline: 'top' });
     ty += kopMetaSize * PT * 1.35;
   }
-  const kopBottom = Math.max(ty, payload.logo ? y + logoSize : 0);
-  y = kopBottom + (compact ? 1.5 : 2.1);
-  setColor(doc, 'setDrawColor', COLOR.kopBlue);
-  doc.setLineWidth(1.6);
+  const kopBottom = Math.max(ty, hasLogo ? y + logoSize : 0);
+  y = kopBottom + 2.2;
+  setColor(doc, 'setDrawColor', COLOR.kopGreen);
+  doc.setLineWidth(0.75);
   doc.line(margin.l, y, pageW - margin.r, y);
-  y += compact ? 2.1 : 3.2;
+  doc.setLineWidth(0.22);
+  doc.line(margin.l, y + 1.0, pageW - margin.r, y + 1.0);
+  y += 4.2;
 
   // ---------- Meta laporan ----------
-  const titleSize = compact ? 8.3 : 9;
-  const metaSize = compact ? 6.75 : 7.5;
+  const titleSize = matrix ? 9.5 : 10.5;
+  const metaSize = matrix ? 7.5 : 8.2;
   setColor(doc, 'setTextColor', COLOR.text);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(titleSize);
-  const titleLines = splitLines(doc, page.title, contentW);
+  const titleLines = splitLines(doc, page.title.toUpperCase(), contentW);
   for (const line of titleLines) {
-    doc.text(line, margin.l, y, { baseline: 'top' });
-    y += titleSize * PT * 1.35;
+    doc.text(line, kopCenterX, y, { align: 'center', baseline: 'top' });
+    y += titleSize * PT * 1.3;
   }
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(metaSize);
-  const metaLine = `${page.periodLabel} | Sasaran: ${page.targetLabel} | Dicetak: ${payload.printedAt}`;
+  setColor(doc, 'setTextColor', COLOR.gray);
+  const metaLine = `${page.periodLabel}  ·  Sasaran: ${page.targetLabel}`;
   const metaLines = splitLines(doc, metaLine, contentW);
   for (const line of metaLines) {
-    doc.text(line, margin.l, y, { baseline: 'top' });
-    y += metaSize * PT * 1.4;
+    doc.text(line, kopCenterX, y, { align: 'center', baseline: 'top' });
+    y += metaSize * PT * 1.35;
   }
-  y += compact ? 1.2 : 1.9;
+  y += 2.6;
 
   // ---------- Tabel ----------
   const headers = page.headers.map((h) => clean(h));
@@ -371,10 +391,10 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
     });
     const leadCount = dayIdx.length ? dayIdx[0] : Math.min(3, headers.length);
     const summaryStart = dayIdx.length ? dayIdx[dayIdx.length - 1] + 1 : headers.length;
-    const leadWidths = leadCount >= 3 ? [5.2, 27, 16.5] : [5.2, 27];
+    const leadWidths = leadCount >= 3 ? [6.2, 32, 18.5] : [6.2, 34];
     const summaryCount = headers.length - summaryStart;
     const summaryWidths: number[] = [];
-    for (let i = 0; i < summaryCount; i++) summaryWidths.push(i === summaryCount - 1 ? 7.6 : 5.2);
+    for (let i = 0; i < summaryCount; i++) summaryWidths.push(i === summaryCount - 1 ? 9.5 : 5.8);
     const leadSum = leadWidths.reduce((a, b) => a + b, 0);
     const summarySum = summaryWidths.reduce((a, b) => a + b, 0);
     const dayCount = Math.max(1, summaryStart - leadCount);
@@ -395,9 +415,9 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
       matrix: true,
       leadCount,
       offDaySet,
-      fontSize: 5.25,
-      padX: 0.5,
-      padY: 0.65,
+      fontSize: 6.0,
+      padX: 0.7,
+      padY: 1.05,
       left: margin.l,
       contentW,
       topY: y,
@@ -406,11 +426,11 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
       marginTop: margin.t,
       marginLeft: margin.l,
       contTitle: payload.setting.name,
-      contSubtitle: `${page.title} — ${page.periodLabel} — ${page.targetLabel} (lanjutan)`,
+      contSubtitle: `${page.title} - ${page.periodLabel} - ${page.targetLabel} (Lanjutan)`,
       logo: payload.logo,
     });
   } else {
-    const fontSize = compact ? 6.6 : 7.4;
+    const fontSize = compact ? 7.8 : 8.2;
     const { widths, wrappable } = computeColWidths(doc, headers, rows, contentW, fontSize);
     tableBottom = renderTable(doc, {
       headers,
@@ -424,8 +444,8 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
       leadCount: 0,
       offDaySet: new Set<number>(),
       fontSize,
-      padX: 1.5,
-      padY: compact ? 0.55 : 0.9,
+      padX: 2.0,
+      padY: 1.45,
       left: margin.l,
       contentW,
       topY: y,
@@ -434,7 +454,7 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
       marginTop: margin.t,
       marginLeft: margin.l,
       contTitle: payload.setting.name,
-      contSubtitle: `${page.title} — ${page.periodLabel} — ${page.targetLabel} (lanjutan)`,
+      contSubtitle: `${page.title} - ${page.periodLabel} - ${page.targetLabel} (Lanjutan)`,
       logo: payload.logo,
     });
   }
@@ -442,44 +462,44 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
 
   // ---------- Catatan ringkasan ----------
   if (page.summaryNote) {
-    const noteSize = compact ? 6.4 : 6.75;
+    const noteSize = 7.6;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(noteSize);
-    const lines = splitLines(doc, page.summaryNote, contentW - 3.6);
-    const lineH = noteSize * PT * 1.35;
-    const boxH = lines.length * lineH + 2.4;
-    if (y + 1.8 + boxH > bottomY) {
+    const lines = splitLines(doc, page.summaryNote, contentW - 4);
+    const lineH = noteSize * PT * 1.4;
+    const boxH = lines.length * lineH + 3.2;
+    if (y + 2.4 + boxH > bottomY) {
       doc.addPage('a4', opts.orientation);
       y = margin.t;
     } else {
-      y += 1.8;
+      y += 2.4;
     }
     setColor(doc, 'setFillColor', COLOR.headFill);
     doc.rect(margin.l, y, contentW, boxH, 'F');
     setColor(doc, 'setDrawColor', COLOR.border);
-    doc.setLineWidth(0.4);
+    doc.setLineWidth(0.2);
     doc.rect(margin.l, y, contentW, boxH, 'S');
     setColor(doc, 'setTextColor', COLOR.text);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(noteSize);
     lines.forEach((line, i) => {
-      doc.text(line, margin.l + 1.8, y + 1.2 + lineH * (i + 0.5), { baseline: 'middle' });
+      doc.text(line, margin.l + 2.0, y + 1.6 + lineH * (i + 0.5), { baseline: 'middle' });
     });
     y += boxH;
   }
 
   // ---------- Legenda ----------
   if (page.legend) {
-    const legendSize = 6.4;
+    const legendSize = 7.0;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(legendSize);
     const lines = splitLines(doc, page.legend, contentW);
     const lineH = legendSize * PT * 1.4;
-    if (y + 1.4 + lines.length * lineH > bottomY) {
+    if (y + 2.0 + lines.length * lineH > bottomY) {
       doc.addPage('a4', opts.orientation);
       y = margin.t;
     } else {
-      y += 1.4;
+      y += 2.0;
     }
     setColor(doc, 'setTextColor', COLOR.gray);
     lines.forEach((line, i) => {
@@ -488,16 +508,16 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
     y += lines.length * lineH;
   }
 
-  // ---------- Tanda tangan ----------
-  const sigSize = compact ? 6.7 : 7.3;
+  // ---------- Tanda tangan (rata kiri dalam kolom kanan 64 mm) ----------
+  const sigSize = 8.2;
   const sigLineH = sigSize * PT * 1.45;
-  const gap = compact ? 9 : 12.2;
-  const sigBlockH = sigLineH * 2 + gap + sigLineH * 2;
-  if (y + gap + sigBlockH > bottomY) {
+  const sigGap = 15;
+  const sigBlockH = sigLineH * 2 + sigGap + sigLineH * 2;
+  if (y + 8 + sigBlockH > bottomY) {
     doc.addPage('a4', opts.orientation);
-    y = margin.t + 1;
+    y = margin.t + 2;
   } else {
-    y += compact ? 3.4 : 5.8;
+    y += 7;
   }
 
   const drawSignBlock = (x: number, lines: { text: string; bold?: boolean }[], withGapAfter: number): void => {
@@ -507,7 +527,7 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
       doc.setFontSize(sigSize);
       setColor(doc, 'setTextColor', COLOR.text);
       doc.text(pdfSafe(line.text), x, sy, { baseline: 'top' });
-      sy += i === withGapAfter ? gap : sigLineH;
+      sy += i === withGapAfter ? sigGap : sigLineH;
     });
   };
 
@@ -523,8 +543,7 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
     drawSignBlock(margin.l, leftLines, 2);
   }
 
-  // Blok kanan rata kanan pada lebar 60.8mm di sisi kanan konten.
-  const boxW = 60.8;
+  const boxW = 64;
   const boxLeft = pageW - margin.r - boxW;
   const rightLines: { text: string; bold?: boolean }[] = [
     { text: payload.signedDate },
@@ -533,23 +552,10 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
     { text: payload.setting.principal_name ?? '', bold: true },
   ];
   if (payload.setting.principal_nip) rightLines.push({ text: `PegID. ${payload.setting.principal_nip}` });
-
-  // Hitung blok kanan rata kanan: gambar per baris dengan posisi x dihitung dari lebar teks.
-  let sy = y;
-  doc.setFontSize(sigSize);
-  rightLines.forEach((line, i) => {
-    doc.setFont('helvetica', line.bold ? 'bold' : 'normal');
-    const text = pdfSafe(line.text).trim();
-    if (text) {
-      const w = doc.getTextWidth(text);
-      const tx = boxLeft + boxW - w;
-      doc.text(text, Math.max(boxLeft, tx), sy, { baseline: 'top' });
-    }
-    sy += i === 2 ? gap : sigLineH;
-  });
+  drawSignBlock(boxLeft, rightLines, 2);
 }
 
-/** PDF laporan kehadiran (A4 portrait/landscape, mendukung multi-halaman). */
+/** PDF laporan kehadiran (A4 portrait/landscape, mendukung multi-halaman dan footer halaman). */
 export function drawAttendanceReportPdf(payload: ExportPayload): Uint8Array {
   const multi = Boolean(payload.documentPages && payload.documentPages.length > 0);
   const matrix = Boolean(payload.matrix) && !multi;
@@ -579,6 +585,25 @@ export function drawAttendanceReportPdf(payload: ExportPayload): Uint8Array {
     if (idx > 0) doc.addPage('a4', orientation);
     drawOneReportPage(doc, payload, pageDef, { compact: multi, orientation });
   });
+
+  const totalPages = doc.getNumberOfPages();
+  const footMarginX = matrix ? 12 : 15;
+  for (let p = 1; p <= totalPages; p += 1) {
+    doc.setPage(p);
+    const pw = doc.internal.pageSize.getWidth();
+    const ph = doc.internal.pageSize.getHeight();
+    setColor(doc, 'setDrawColor', COLOR.border);
+    doc.setLineWidth(0.2);
+    doc.line(footMarginX, ph - 11.5, pw - footMarginX, ph - 11.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    setColor(doc, 'setTextColor', COLOR.gray);
+    doc.text(pdfSafe(`Dicetak oleh PresensiQR · ${payload.printedAt}`), footMarginX, ph - 7.5, { baseline: 'bottom' });
+    doc.text(`Halaman ${p} dari ${totalPages}`, pw - footMarginX, ph - 7.5, {
+      align: 'right',
+      baseline: 'bottom',
+    });
+  }
 
   return new Uint8Array(doc.output('arraybuffer') as ArrayBuffer);
 }
@@ -615,10 +640,10 @@ function drawQrVector(doc: jsPDF, text: string, x: number, y: number, size: numb
 }
 
 function drawQrCard(doc: jsPDF, card: QrCardItem, setting: SchoolSettingRow, x: number, y: number): void {
-  // Proporsi 640:840 mengikuti desain kartu JPG (60 x 78,75 mm)
-  const W = 60;
-  const H = 78.75;
-  const bannerH = 12;
+  // Ukuran statis standar KTP Indonesia vertikal (53,98 x 85,6 mm portrait)
+  const W = 53.98;
+  const H = 85.6;
+  const bannerH = 12.5;
 
   // Latar kartu putih bersih
   setColor(doc, 'setFillColor', COLOR.white);
@@ -630,21 +655,21 @@ function drawQrCard(doc: jsPDF, card: QrCardItem, setting: SchoolSettingRow, x: 
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.2);
-  const schoolLine = fitText(doc, pdfSafe(setting.name || 'PresensiQR'), W - 6);
+  doc.setFontSize(7);
+  const schoolLine = fitText(doc, pdfSafe(setting.name || 'PresensiQR'), W - 5);
   doc.text(schoolLine, x + W / 2, y + 4.9, { align: 'center', baseline: 'middle' });
 
-  doc.setFont('helvetica', 'normal');
+  doc.setFont('helvetica', 'bold');
   doc.setFontSize(5);
   doc.setTextColor(220, 252, 231);
-  doc.text(pdfSafe(card.badge), x + W / 2, y + 8.7, { align: 'center', baseline: 'middle' });
+  doc.text(pdfSafe(card.badge), x + W / 2, y + 8.8, { align: 'center', baseline: 'middle' });
 
   // Frame QR di tengah kartu
-  const qrSize = 33.75;
-  const framePad = 1.68;
+  const qrSize = 31.4;
+  const framePad = 1.5;
   const frameSize = qrSize + framePad * 2;
   const frameX = x + (W - frameSize) / 2;
-  const frameY = y + 14.4;
+  const frameY = y + bannerH + 3.2;
   doc.setDrawColor(209, 213, 219);
   doc.setLineWidth(0.25);
   doc.rect(frameX, frameY, frameSize, frameSize, 'S');
@@ -652,15 +677,15 @@ function drawQrCard(doc: jsPDF, card: QrCardItem, setting: SchoolSettingRow, x: 
   drawQrVector(doc, card.token, frameX + framePad, frameY + framePad, qrSize);
 
   // Identitas terpusat di bawah QR
-  const infoMaxW = W - 7.5;
-  const nameSize = 7.8;
+  const infoMaxW = W - 6;
+  const nameSize = 7.6;
   const nameLH = nameSize * PT * 1.24;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(nameSize);
   let nameLines = splitLines(doc, card.name, infoMaxW);
   if (nameLines.length > 2) nameLines = nameLines.slice(0, 2);
 
-  let ty = frameY + frameSize + 4.2;
+  let ty = frameY + frameSize + 4.4;
   doc.setTextColor(17, 24, 39);
   for (const line of nameLines) {
     doc.text(pdfSafe(line), x + W / 2, ty, { align: 'center', baseline: 'top' });
@@ -695,19 +720,19 @@ function drawQrCard(doc: jsPDF, card: QrCardItem, setting: SchoolSettingRow, x: 
   doc.rect(x, y, W, H, 'S');
 }
 
-/** PDF kartu QR siswa/guru (proporsi JPG 640:840 -> 60 x 78,75 mm, 9 kartu per halaman A4). */
+/** PDF kartu QR siswa/guru ukuran KTP Indonesia vertikal (53,98 x 85,6 mm, 9 kartu per halaman A4). */
 export function drawQrCardsPdf(setting: SchoolSettingRow, _logo: ExportLogo | null, cards: QrCardItem[]): Uint8Array {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   const pageW = 210;
   const cols = 3;
   const perPage = 9;
-  const cardW = 60;
-  const cardH = 78.75;
-  const colGap = 6;
+  const cardW = 53.98;
+  const cardH = 85.6;
+  const colGap = 9;
   const rowGap = 7.5;
   const totalGridW = cols * cardW + (cols - 1) * colGap;
   const left = (pageW - totalGridW) / 2;
-  const top = 10;
+  const top = 12.6;
 
   if (cards.length === 0) {
     doc.setFont('helvetica', 'normal');

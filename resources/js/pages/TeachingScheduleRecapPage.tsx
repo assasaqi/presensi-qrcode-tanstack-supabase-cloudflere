@@ -1,6 +1,7 @@
 import { ArrowLeft, Printer } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
+import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { Head, Link, usePage } from '../lib/navigation';
 import { getTodayIso } from '../services/date';
 import { SharedPageProps, TeachingScheduleRecapItem } from '../types/attendance';
@@ -25,12 +26,24 @@ export default function TeachingScheduleRecapPage() {
   const { auth, recap, schoolSetting, activeAcademicYear } = props;
   const canManageSchedules = auth.user?.role === 'admin' || Boolean(auth.user?.isWakaKurikulum);
   const [search, setSearch] = useState('');
+  const [recapSort, setRecapSort] = useState<SortState<'teacherName' | 'classes' | 'classCount' | 'totalHours'>>(null);
 
   const filteredRecap = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return recap;
-    return recap.filter((row) => buildSearchText(row).includes(query));
-  }, [recap, search]);
+    const matched = !query ? recap : recap.filter((row) => buildSearchText(row).includes(query));
+    return sortRows(matched, recapSort, (row, key) => {
+      switch (key) {
+        case 'teacherName':
+          return row.teacherName;
+        case 'classes':
+          return row.classes.map((c) => c.name).join(', ');
+        case 'classCount':
+          return row.classCount;
+        case 'totalHours':
+          return row.totalHours;
+      }
+    });
+  }, [recap, search, recapSort]);
 
   const filteredSummary = useMemo(() => {
     const classNames = new Set<string>();
@@ -73,14 +86,25 @@ export default function TeachingScheduleRecapPage() {
           <div className="schedule-page-title-row">
             <h1 className="page-title">Rekap Jadwal Mengajar</h1>
           </div>
-          {canManageSchedules && (
-            <div className="page-actions">
+
+          <div className="page-actions panel-table-actions no-print">
+            {canManageSchedules && (
               <Link href="/teaching-schedules" className="btn btn-sm">
                 <ArrowLeft size={16} aria-hidden="true" />
                 <span>Jadwal Mengajar</span>
               </Link>
-            </div>
-          )}
+            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => window.print()}
+              aria-label="Cetak Rekap Jadwal Mengajar"
+              title="Cetak"
+            >
+              <Printer size={16} className="icon-indigo" aria-hidden="true" />
+              <span>Cetak</span>
+            </button>
+          </div>
         </div>
 
         <section className="panel-table">
@@ -104,18 +128,6 @@ export default function TeachingScheduleRecapPage() {
                 />
               </search>
             </div>
-            <div className="page-actions panel-table-actions no-print">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => window.print()}
-                aria-label="Cetak Rekap Jadwal Mengajar"
-                title="Cetak"
-              >
-                <Printer size={18} className="icon-indigo" aria-hidden="true" />
-                <span>Cetak</span>
-              </button>
-            </div>
           </div>
 
           <div
@@ -125,24 +137,13 @@ export default function TeachingScheduleRecapPage() {
             aria-label="Tabel rekap jadwal mengajar"
           >
             <table className="report-table teaching-recap-table">
-              <colgroup>
-                <col style={{ width: '3.5rem' }} />
-                <col style={{ width: '21%' }} />
-                <col />
-                <col style={{ width: '7.5rem' }} />
-                <col style={{ width: '10rem' }} />
-              </colgroup>
               <thead>
                 <tr>
-                  <th scope="col">No</th>
-                  <th scope="col">Nama Guru</th>
-                  <th scope="col">Kelas yang Diajar</th>
-                  <th scope="col" className="col-num-center">
-                    Jumlah Kelas
-                  </th>
-                  <th scope="col" className="col-num-right">
-                    Total Jam Mengajar
-                  </th>
+                  <th scope="col" style={{ inlineSize: '3.5rem' }}>No</th>
+                  <SortableTh label="Nama Guru" sortKey="teacherName" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
+                  <SortableTh label="Kelas yang Diajar" sortKey="classes" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} style={{ minInlineSize: '24rem' }} />
+                  <SortableTh label="Jumlah Kelas" sortKey="classCount" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '8.5rem' }} />
+                  <SortableTh label="Total Jam Mengajar" sortKey="totalHours" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} className="col-num-right" style={{ minInlineSize: '11rem' }} />
                 </tr>
               </thead>
               <tbody>

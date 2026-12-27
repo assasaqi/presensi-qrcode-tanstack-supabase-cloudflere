@@ -32,6 +32,8 @@ declare global {
 export default function LoginPage() {
   const { props } = usePage<SharedPageProps>();
   const appVersion = props.appRelease?.version;
+  const schoolLogoUrl = props.schoolSetting?.logoUrl ?? null;
+  const schoolName = props.schoolSetting?.name || 'Logo Lembaga';
   const turnstileEnabled = Boolean(props.schoolSetting?.recaptchaActive);
   const turnstileSiteKey = props.schoolSetting?.recaptchaSiteKey ?? '';
 
@@ -142,7 +144,7 @@ export default function LoginPage() {
 
       <main className="login-shell" aria-label="Halaman Masuk">
         <div className="login-header">
-          <div className="login-brand">
+          <div className={`login-brand${schoolLogoUrl ? ' login-brand-pair' : ''}`}>
             <img
               src={brandLogoVertical}
               alt="PresensiQR"
@@ -150,6 +152,13 @@ export default function LoginPage() {
               width={512}
               height={512}
             />
+            {schoolLogoUrl && (
+              <img
+                src={schoolLogoUrl}
+                alt={`Logo ${schoolName}`}
+                className="login-brand-school-logo"
+              />
+            )}
           </div>
 
           <h1 className="login-hero-title">Masuk</h1>

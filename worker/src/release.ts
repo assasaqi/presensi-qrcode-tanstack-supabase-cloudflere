@@ -2,14 +2,15 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.2.0',
-  releasedAt: '26 Desember 2026',
+  version: '2.3.0',
+  releasedAt: '27 Desember 2026',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Pembaruan Dashboard dengan ringkasan per peran (Guru/Siswa), kolom dapat diurutkan, dan tampilan kartu mobile',
-    'Desain & ukuran kartu QR PDF disamakan dengan JPG, token QR lebih ringkas, dan pemindaian Kiosk tanpa form manual',
-    'Jadwal piket guru mendukung banyak tugas/kegiatan sekaligus serta lebih dari satu jadwal per hari',
+    'Kartu QR vertikal ukuran statis KTP (53,98 x 85,6 mm) dengan gulir horizontal khusus mobile serta ekspor JPG dan PDF seragam',
+    'Sortir kolom di seluruh tabel data, lebar kolom lebih lega tanpa terpotong ke bawah, serta urutan kelas natural sesuai tingkat',
+    'Standar dokumen resmi PDF & cetak A4 (kop surat, garis ganda, tanda tangan rapi, dan nomor halaman) serta ekspor langsung Matriks PDF',
+    'Bar tombol aksi sejajar judul halaman, navigasi sidebar lebih rapi, logo lembaga di halaman masuk, Kiosk ringkas, dan tingkat kelas angka',
   ],
 } as const;
 

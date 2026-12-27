@@ -135,12 +135,40 @@ function normalizeClass(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+const ROMAN_GRADE_MAP: Record<string, number> = {
+  I: 1,
+  II: 2,
+  III: 3,
+  IV: 4,
+  V: 5,
+  VI: 6,
+  VII: 7,
+  VIII: 8,
+  IX: 9,
+  X: 10,
+  XI: 11,
+  XII: 12,
+};
+
+function parseClassGradeRank(name: string): number {
+  const match = name
+    .trim()
+    .toUpperCase()
+    .match(/^(?:KELAS\s*)?(XII|XI|X|IX|VIII|VII|VI|IV|V|III|II|I|\d+)(?:\b|[-.\s/]|$)/);
+  if (!match) return Number.MAX_SAFE_INTEGER;
+  const token = match[1];
+  return /^\d+$/.test(token) ? Number.parseInt(token, 10) : (ROMAN_GRADE_MAP[token] ?? Number.MAX_SAFE_INTEGER);
+}
+
 function buildClassOptions(classes: string[], schedules: ScheduleRow[]): string[] {
   const set = new Set<string>(classes.map((name) => name.trim()).filter(Boolean));
   for (const row of schedules) {
     if (row.kelas.trim()) set.add(row.kelas.trim());
   }
-  return Array.from(set).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+  return Array.from(set).sort((a, b) => {
+    const rankDiff = parseClassGradeRank(a) - parseClassGradeRank(b);
+    return rankDiff !== 0 ? rankDiff : a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' });
+  });
 }
 
 export default function TeachingSchedulePage() {
@@ -396,7 +424,20 @@ export default function TeachingSchedulePage() {
         />
 
         <div className="page-header no-print">
-          <h1 className="page-title">Jadwal Mengajar</h1>
+          <div>
+            <h1 className="page-title">Jadwal Mengajar</h1>
+          </div>
+
+          <div className="page-actions panel-table-actions no-print">
+            <Link href="/teaching-schedules/recap" className="btn btn-tonal">
+              <ChartBar size={18} className="icon-pink" aria-hidden="true" />
+              <span>Rekap Jam</span>
+            </Link>
+            <button type="button" className="btn btn-primary" onClick={() => openCreate()}>
+              <Plus size={18} aria-hidden="true" />
+              <span>Tambah Jadwal</span>
+            </button>
+          </div>
         </div>
 
         <div className="schedule-toolbar no-print">
@@ -433,17 +474,6 @@ export default function TeachingSchedulePage() {
               </select>
             </div>
           )}
-
-          <div className="schedule-toolbar-actions">
-            <Link href="/teaching-schedules/recap" className="btn btn-tonal">
-              <ChartBar size={18} className="icon-pink" aria-hidden="true" />
-              <span>Rekap Jam</span>
-            </Link>
-            <button type="button" className="btn btn-primary" onClick={() => openCreate()}>
-              <Plus size={18} aria-hidden="true" />
-              <span>Tambah Jadwal</span>
-            </button>
-          </div>
         </div>
 
         <section className="panel-table schedule-panel">
