@@ -285,11 +285,11 @@ export default function DashboardPage() {
               <thead>
                 <tr>
                   <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                  <SortableTh label="Nama" sortKey="name" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '16rem' }} />
-                  <SortableTh label={groupLabel} sortKey="group" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '12rem' }} />
-                  <SortableTh label="Masuk" sortKey="checkIn" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '6.5rem' }} />
-                  <SortableTh label="Pulang" sortKey="checkOut" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '6.5rem' }} />
-                  <SortableTh label="Status" sortKey="status" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '8.5rem' }} />
+                  <SortableTh label="Nama" sortKey="name" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '10.5rem', maxInlineSize: '14rem' }} />
+                  <SortableTh label={groupLabel} sortKey="group" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '9.5rem', maxInlineSize: '13rem' }} />
+                  <SortableTh label="Masuk" sortKey="checkIn" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '6rem' }} />
+                  <SortableTh label="Pulang" sortKey="checkOut" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '6rem' }} />
+                  <SortableTh label="Status" sortKey="status" sort={sort} onToggle={toggleSort} style={{ minInlineSize: '8rem' }} />
                 </tr>
               </thead>
               <tbody>
@@ -305,13 +305,17 @@ export default function DashboardPage() {
                     return (
                       <tr key={rec.id}>
                         <td className="num">{idx + 1}</td>
-                        <td>
-                          <div style={{ fontWeight: 600 }}>
+                        <td className="cell-wrap">
+                          <div className="cell-two-lines" style={{ fontWeight: 600 }} title={teacher?.name ?? `#${rec.attendableId}`}>
                             {teacher?.name ?? `#${rec.attendableId}`}
                           </div>
-                          {rec.notes && <div className="cell-sub">{rec.notes}</div>}
+                          {rec.notes && <div className="cell-sub cell-two-lines">{rec.notes}</div>}
                         </td>
-                        <td className="cell-wrap">{teacher?.position || '-'}</td>
+                        <td className="cell-wrap">
+                          <span className="cell-two-lines" title={teacher?.position || '-'}>
+                            {teacher?.position || '-'}
+                          </span>
+                        </td>
                         <td className="num">{rec.checkIn ?? '-'}</td>
                         <td className="num">{rec.checkOut ?? '-'}</td>
                         <td>
@@ -327,11 +331,11 @@ export default function DashboardPage() {
                     return (
                       <tr key={rec.id}>
                         <td className="num">{idx + 1}</td>
-                        <td>
-                          <div style={{ fontWeight: 600 }}>
+                        <td className="cell-wrap">
+                          <div className="cell-two-lines" style={{ fontWeight: 600 }} title={student?.name ?? `#${rec.attendableId}`}>
                             {student?.name ?? `#${rec.attendableId}`}
                           </div>
-                          {rec.notes && <div className="cell-sub">{rec.notes}</div>}
+                          {rec.notes && <div className="cell-sub cell-two-lines">{rec.notes}</div>}
                         </td>
                         <td className="cell-wrap">{className}</td>
                         <td className="num">{rec.checkIn ?? '-'}</td>

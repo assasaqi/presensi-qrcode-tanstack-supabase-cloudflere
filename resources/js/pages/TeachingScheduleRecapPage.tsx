@@ -140,10 +140,10 @@ export default function TeachingScheduleRecapPage() {
               <thead>
                 <tr>
                   <th scope="col" style={{ inlineSize: '3.5rem' }}>No</th>
-                  <SortableTh label="Nama Guru" sortKey="teacherName" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
-                  <SortableTh label="Kelas yang Diajar" sortKey="classes" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} style={{ minInlineSize: '24rem' }} />
-                  <SortableTh label="Jumlah Kelas" sortKey="classCount" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '8.5rem' }} />
-                  <SortableTh label="Total Jam Mengajar" sortKey="totalHours" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} className="col-num-right" style={{ minInlineSize: '11rem' }} />
+                  <SortableTh label="Nama Guru" sortKey="teacherName" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} style={{ minInlineSize: '11rem', maxInlineSize: '14rem' }} />
+                  <SortableTh label="Kelas yang Diajar" sortKey="classes" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} style={{ minInlineSize: '18rem' }} />
+                  <SortableTh label="Jumlah Kelas" sortKey="classCount" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '7rem' }} />
+                  <SortableTh label="Total Jam Mengajar" sortKey="totalHours" sort={recapSort} onToggle={(k) => setRecapSort((s) => nextSort(s, k))} className="col-num-right" style={{ minInlineSize: '9.5rem' }} />
                 </tr>
               </thead>
               <tbody>

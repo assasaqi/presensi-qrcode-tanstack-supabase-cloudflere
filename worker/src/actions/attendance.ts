@@ -65,7 +65,7 @@ export async function storeManualAction(ctx: Ctx): Promise<Response> {
   if (attendableId === null) errors.attendable_id = 'Personel wajib dipilih.';
   if (status === '') errors.status = 'Status wajib dipilih.';
   else if (!['sakit', 'izin', 'dinas', 'alpa'].includes(status)) errors.status = 'Status tidak valid.';
-  if (MAX_TEXT_BYTES(notes) > 500) errors.notes = 'Catatan maksimal 500 karakter.';
+  if (MAX_TEXT_BYTES(notes) > 500) errors.notes = 'Keterangan maksimal 500 karakter.';
   if (MAX_TEXT_BYTES(reason) > 500) errors.reason = 'Alasan maksimal 500 karakter.';
   if (Object.keys(errors).length > 0) failure(errors);
 
@@ -116,7 +116,7 @@ export async function storeManualAction(ctx: Ctx): Promise<Response> {
   }
 
   if (['sakit', 'izin', 'dinas'].includes(status) && notes.trim() === '') {
-    failure({ notes: 'Catatan wajib diisi untuk status Sakit, Izin, atau Dinas Luar.' });
+    failure({ notes: 'Keterangan wajib diisi untuk status Sakit, Izin, atau Dinas Luar.' });
   }
 
   const { data: existingRow, error: existingErr } = await ctx.db
@@ -194,9 +194,9 @@ export async function updateCorrectionAction(ctx: Ctx, attendanceId: number): Pr
   else if (!['hadir', 'terlambat', 'sakit', 'izin', 'dinas', 'alpa'].includes(status)) errors.status = 'Status tidak valid.';
   if (checkIn.length > 8) errors.check_in = 'Format jam masuk tidak valid.';
   if (checkOut.length > 8) errors.check_out = 'Format jam keluar tidak valid.';
-  if (notes.length > 500) errors.notes = 'Catatan maksimal 500 karakter.';
+  if (notes.length > 500) errors.notes = 'Keterangan maksimal 500 karakter.';
   if (['sakit', 'izin', 'dinas'].includes(status) && notes.trim() === '') {
-    errors.notes = 'Catatan wajib diisi untuk status Sakit, Izin, atau Dinas Luar.';
+    errors.notes = 'Keterangan wajib diisi untuk status Sakit, Izin, atau Dinas Luar.';
   }
   if (reason === '') errors.reason = 'Alasan koreksi wajib diisi untuk jejak audit.';
   else if (reason.length < 3) errors.reason = 'Alasan koreksi minimal 3 karakter.';
@@ -262,11 +262,11 @@ export async function updateNotesAction(ctx: Ctx, attendanceId: number): Promise
 
   const { data } = await readBody(ctx);
   const notes = text(data, 'notes');
-  if (notes.length > 500) failure({ notes: 'Catatan maksimal 500 karakter.' });
+  if (notes.length > 500) failure({ notes: 'Keterangan maksimal 500 karakter.' });
 
   if (['sakit', 'izin', 'dinas'].includes(attendance.status) && notes === '') {
     const label = attendance.status === 'sakit' ? 'Sakit' : attendance.status === 'izin' ? 'Izin' : 'Dinas Luar';
-    failure({ notes: `Catatan wajib diisi untuk status ${label}.` });
+    failure({ notes: `Keterangan wajib diisi untuk status ${label}.` });
   }
 
   if (notes === (attendance.notes ?? '')) {

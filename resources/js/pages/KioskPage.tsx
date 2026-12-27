@@ -662,11 +662,11 @@ export default function KioskPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <SortableTh label="Nama" sortKey="name" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '15rem' }} />
-                    <SortableTh label="Peran" sortKey="role" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '7rem' }} />
-                    <SortableTh label="Masuk" sortKey="checkIn" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
-                    <SortableTh label="Pulang" sortKey="checkOut" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
-                    <SortableTh label="Status" sortKey="status" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
+                    <SortableTh label="Nama" sortKey="name" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem', maxInlineSize: '14rem' }} />
+                    <SortableTh label="Peran" sortKey="role" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
+                    <SortableTh label="Masuk" sortKey="checkIn" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
+                    <SortableTh label="Pulang" sortKey="checkOut" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
+                    <SortableTh label="Status" sortKey="status" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
                   </tr>
                 </thead>
                 <tbody>
@@ -685,8 +685,8 @@ export default function KioskPage() {
                       return (
                         <tr key={rec.id}>
                           <td className="num">{idx + 1}</td>
-                          <td>
-                            <div style={{ fontWeight: 600 }}>
+                          <td className="cell-wrap">
+                            <div className="cell-two-lines" style={{ fontWeight: 600 }}>
                               {teacher?.name ?? student?.name ?? `#${rec.attendableId}`}
                             </div>
                             {className && <div className="cell-sub">{className}</div>}

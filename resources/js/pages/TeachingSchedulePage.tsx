@@ -9,8 +9,15 @@ import { NativeDialog } from '../components/NativeDialog';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { Head, Link, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { getTodayIso } from '../services/date';
+import {
+  buildOperationalSlotRanges,
+  buildOperationalSummary,
+  getOperationalDays,
+  SCHEDULE_SLOT_COUNT,
+  WEEKDAY_LABELS as DAY_LABELS,
+} from '../services/operationalSlots';
 import { teacherToneStyle } from '../services/scheduleColor';
-import { SharedPageProps } from '../types/attendance';
+import { AttendanceRule, SharedPageProps } from '../types/attendance';
 
 interface ScheduleRow {
   id: number;
@@ -36,6 +43,7 @@ interface TeachingScheduleProps extends SharedPageProps {
   schedules: ScheduleRow[];
   teachers: TeacherOption[];
   classes: string[];
+  attendanceRules?: AttendanceRule[];
 }
 
 interface ScheduleFormData {
@@ -59,30 +67,6 @@ interface ConflictInfo {
   key: string;
   message: string;
 }
-
-const DAY_ORDER = [1, 2, 3, 4, 5, 6] as const;
-
-const DAY_LABELS: Record<number, string> = {
-  1: 'Senin',
-  2: 'Selasa',
-  3: 'Rabu',
-  4: 'Kamis',
-  5: 'Jumat',
-  6: 'Sabtu',
-  7: 'Minggu',
-};
-
-const SLOT_COUNT = 8;
-const SLOT_RANGES = [
-  '07.00–07.45',
-  '07.45–08.30',
-  '08.30–09.15',
-  '09.15–10.00',
-  '10.00–10.45',
-  '10.45–11.30',
-  '11.30–12.15',
-  '12.15–13.00',
-];
 
 const MAPEL_GROUPS: ReadonlyArray<{ label: string; options: readonly string[] }> = [
   {
@@ -115,14 +99,14 @@ const MAPEL_GROUPS: ReadonlyArray<{ label: string; options: readonly string[] }>
 
 const MAPEL_SET = new Set(MAPEL_GROUPS.flatMap((group) => group.options));
 
-const JAM_KE_OPTIONS = Array.from({ length: SLOT_COUNT }, (_, idx) => `Jam ke-${idx + 1}`);
+const JAM_KE_OPTIONS = Array.from({ length: SCHEDULE_SLOT_COUNT }, (_, idx) => `Jam ke-${idx + 1}`);
 const JAM_KE_SET = new Set(JAM_KE_OPTIONS);
 
 function parseSlots(raw: string): number[] {
   const slots = new Set<number>();
   for (const match of raw.matchAll(/Jam\s*ke-?\s*(\d+)/gi)) {
     const slot = Number(match[1]);
-    if (slot >= 1 && slot <= SLOT_COUNT) slots.add(slot);
+    if (slot >= 1 && slot <= SCHEDULE_SLOT_COUNT) slots.add(slot);
   }
   return Array.from(slots).sort((a, b) => a - b);
 }
@@ -174,7 +158,20 @@ function buildClassOptions(classes: string[], schedules: ScheduleRow[]): string[
 export default function TeachingSchedulePage() {
   const { props } = usePage<TeachingScheduleProps>();
   const { mutate } = useAppNavigation();
-  const { schedules, teachers, classes, schoolSetting, activeAcademicYear } = props;
+  const { schedules, teachers, classes, attendanceRules, schoolSetting, activeAcademicYear } = props;
+
+  const dayOrder = useMemo(
+    () => getOperationalDays(schoolSetting, schedules.map((row) => row.dayOfWeek)),
+    [schoolSetting, schedules],
+  );
+  const slotItems = useMemo(
+    () => buildOperationalSlotRanges(attendanceRules),
+    [attendanceRules],
+  );
+  const operationalSummary = useMemo(
+    () => buildOperationalSummary(schoolSetting, attendanceRules),
+    [schoolSetting, attendanceRules],
+  );
 
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState<string>(
@@ -338,7 +335,7 @@ export default function TeachingSchedulePage() {
     [form.data.jam_ke],
   );
 
-  const openCreate = (day: number = DAY_ORDER[0], slot?: number) => {
+  const openCreate = (day: number = dayOrder[0] ?? 1, slot?: number) => {
     setEditingSchedule(null);
     form.clearErrors();
     form.setData({
@@ -474,6 +471,10 @@ export default function TeachingSchedulePage() {
               </select>
             </div>
           )}
+
+          <span className="cell-sub num" title="Terintegrasi dengan Jam Masuk & Hari Operasional di Pengaturan">
+            {operationalSummary}
+          </span>
         </div>
 
         <section className="panel-table schedule-panel">
@@ -489,7 +490,7 @@ export default function TeachingSchedulePage() {
                     <th scope="col" className="schedule-slot-head">
                       Jam Ke-
                     </th>
-                    {DAY_ORDER.map((day) => (
+                    {dayOrder.map((day) => (
                       <th key={day} scope="col" className="schedule-day-head">
                         <span className="schedule-day-name">{DAY_LABELS[day]}</span>
                       </th>
@@ -497,23 +498,21 @@ export default function TeachingSchedulePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {Array.from({ length: SLOT_COUNT }, (_, idx) => {
-                    const slot = idx + 1;
-                    return (
+                  {slotItems.map(({ slot, label, range }) => (
                       <tr key={slot}>
                         <th scope="row" className="schedule-slot-head">
-                          <span className="schedule-slot-name">Jam ke-{slot}</span>
-                          <span className="schedule-slot-range">{SLOT_RANGES[idx]}</span>
+                          <span className="schedule-slot-name">{label}</span>
+                          <span className="schedule-slot-range">{range}</span>
                         </th>
-                        {DAY_ORDER.map((day) => {
-                          const slotItems = weeklySchedules.filter(
+                        {dayOrder.map((day) => {
+                          const slotItemsForCell = weeklySchedules.filter(
                             (row) => row.dayOfWeek === day && parseSlots(row.jamKe).includes(slot),
                           );
 
                           return (
                             <td key={day} className="schedule-cell">
                               <div className="schedule-cell-items">
-                                {slotItems.map((item) => {
+                                {slotItemsForCell.map((item) => {
                                   const isConflict = conflictIds.has(item.id);
                                   return (
                                     <button
@@ -536,7 +535,7 @@ export default function TeachingSchedulePage() {
                                     </button>
                                   );
                                 })}
-                                {slotItems.length === 0 && (
+                                {slotItemsForCell.length === 0 && (
                                   <button
                                     type="button"
                                     className="schedule-cell-add"
@@ -552,8 +551,7 @@ export default function TeachingSchedulePage() {
                           );
                         })}
                       </tr>
-                    );
-                  })}
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -611,7 +609,7 @@ export default function TeachingSchedulePage() {
                   onChange={(e) => updateField('day_of_week', e.target.value)}
                   required
                 >
-                  {DAY_ORDER.map((day) => (
+                  {dayOrder.map((day) => (
                     <option key={day} value={String(day)}>
                       {DAY_LABELS[day]}
                     </option>
@@ -686,16 +684,20 @@ export default function TeachingSchedulePage() {
                     <span>{legacy}</span>
                   </label>
                 ))}
-                {JAM_KE_OPTIONS.map((jamKe) => (
-                  <label key={jamKe} className="checkbox-pill checkbox-pill-compact">
-                    <input
-                      type="checkbox"
-                      checked={form.data.jam_ke.includes(jamKe)}
-                      onChange={() => toggleJamKe(jamKe)}
-                    />
-                    <span>{jamKe}</span>
-                  </label>
-                ))}
+                {buildOperationalSlotRanges(attendanceRules, Number(form.data.day_of_week) || null).map(
+                  ({ label, range }) => (
+                    <label key={label} className="checkbox-pill checkbox-pill-compact">
+                      <input
+                        type="checkbox"
+                        checked={form.data.jam_ke.includes(label)}
+                        onChange={() => toggleJamKe(label)}
+                      />
+                      <span>
+                        {label} ({range})
+                      </span>
+                    </label>
+                  ),
+                )}
               </div>
               {jamKeError && <span className="error-msg">{jamKeError}</span>}
             </div>

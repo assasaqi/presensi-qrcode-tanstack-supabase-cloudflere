@@ -121,7 +121,6 @@ export default function MonthlyReportPage() {
     SortState<'name' | 'nisn' | 'group' | 'hadir' | 'terlambat' | 'sakit' | 'izin' | 'dinas' | 'alpa' | 'pct'>
   >(null);
   const [printTarget, setPrintTarget] = useState<{ type: AttendableType; id: number } | null>(null);
-  const [selectedEntityId, setSelectedEntityId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!filters) return;
@@ -208,10 +207,6 @@ export default function MonthlyReportPage() {
     });
   }, [isTeacher, teachers, students, selectedClassId, searchQuery]);
 
-  const selectedEntity = useMemo(() => {
-    return filteredEntities.find((entity) => entity.id === selectedEntityId) ?? filteredEntities[0] ?? null;
-  }, [filteredEntities, selectedEntityId]);
-
   const sortedMonthlyRows = useMemo(() => {
     const base = filteredEntities.map((entity) => {
       const summary = summarizeEntity(entity.id, daysInMonth, attMap);
@@ -250,13 +245,6 @@ export default function MonthlyReportPage() {
     setPrintTarget({ type, id: entity?.id ?? 0 });
   };
 
-  const printEntity = useMemo(() => {
-    if (!printTarget) return null;
-    return printTarget.type === 'teacher'
-      ? teachers.find((t) => t.id === printTarget.id) ?? null
-      : students.find((s) => s.id === printTarget.id) ?? null;
-  }, [printTarget, teachers, students]);
-
   const printTeacherPages = useMemo(() => {
     if (!printTarget || printTarget.type !== 'teacher') return [];
     const recordsByTeacher = new Map<number, AttendanceRecord[]>();
@@ -288,14 +276,12 @@ export default function MonthlyReportPage() {
     if (!printTarget) return '';
     const period = `Bulan: ${formatDisplayMonth(selectedMonth)}`;
     if (printTarget.type === 'teacher') {
-      if (!printEntity) return '';
-      const teacher = printEntity as Teacher;
-      return `${period} • ${teacher.name}${teacher.nip ? ` (PegID ${teacher.nip})` : ''}`;
+      return `${period} • Semua Guru • ${filteredEntities.length} guru`;
     }
     return `${period} • ${selectedClassLabel} • ${filteredEntities.length} siswa`;
-  }, [printTarget, printEntity, selectedMonth, selectedClassLabel, filteredEntities.length]);
+  }, [printTarget, selectedMonth, selectedClassLabel, filteredEntities.length]);
 
-  const canPreview = isTeacher ? selectedEntity !== null : filteredEntities.length > 0;
+  const canPreview = filteredEntities.length > 0;
 
   const matrixPdfUrl = useMemo(() => {
     if (!canPreview) return null;
@@ -304,21 +290,17 @@ export default function MonthlyReportPage() {
       target: effectiveTarget,
       month: selectedMonth,
     });
-    if (isTeacher && selectedEntity) {
-      params.set('entity_id', String(selectedEntity.id));
-    } else {
+    if (!isTeacher) {
       params.set('class_id', selectedClassId);
-      const q = searchQuery.trim();
-      if (q) params.set('q', q);
     }
+    const q = searchQuery.trim();
+    if (q) params.set('q', q);
     return `/reports/monthly/export?${params.toString()}`;
-  }, [canPreview, effectiveTarget, selectedMonth, isTeacher, selectedEntity, selectedClassId, searchQuery]);
+  }, [canPreview, effectiveTarget, selectedMonth, isTeacher, selectedClassId, searchQuery]);
 
   const openPdfPreview = () => {
-    if (isTeacher) {
-      if (selectedEntity) openPrintPreview('teacher', selectedEntity);
-    } else if (filteredEntities.length > 0) {
-      openPrintPreview('student', filteredEntities[0]);
+    if (filteredEntities.length > 0) {
+      openPrintPreview(effectiveTarget, filteredEntities[0]);
     }
   };
 
@@ -347,7 +329,7 @@ export default function MonthlyReportPage() {
                         <th scope="col">Masuk</th>
                         <th scope="col">Pulang</th>
                         <th scope="col">Status</th>
-                        <th scope="col">Catatan</th>
+                        <th scope="col">Keterangan</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -471,20 +453,8 @@ export default function MonthlyReportPage() {
               <a
                 href={matrixPdfUrl}
                 className="btn btn-tonal btn-sm"
-                aria-label={
-                  isTeacher
-                    ? selectedEntity
-                      ? `Unduh PDF matriks ${selectedEntity.name}`
-                      : 'Unduh PDF matriks'
-                    : `Unduh PDF matriks ${filteredEntities.length} siswa`
-                }
-                title={
-                  isTeacher
-                    ? selectedEntity
-                      ? `Unduh PDF matriks ${selectedEntity.name}`
-                      : 'Pilih baris terlebih dahulu'
-                    : `Unduh PDF matriks ${filteredEntities.length} siswa`
-                }
+                aria-label={`Unduh PDF matriks ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`}
+                title={`Unduh PDF matriks ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`}
               >
                 <md-ripple />
                 <FilePdf size={16} className="icon-red" aria-hidden="true" />
@@ -495,8 +465,8 @@ export default function MonthlyReportPage() {
                 type="button"
                 className="btn btn-tonal btn-sm"
                 disabled
-                aria-label={isTeacher ? 'Unduh PDF matriks' : 'Unduh PDF matriks siswa'}
-                title={isTeacher ? 'Pilih baris terlebih dahulu' : 'Belum ada data siswa'}
+                aria-label={isTeacher ? 'Unduh PDF matriks guru' : 'Unduh PDF matriks siswa'}
+                title={isTeacher ? 'Belum ada data guru' : 'Belum ada data siswa'}
               >
                 <FilePdf size={16} className="icon-red" aria-hidden="true" />
                 <span>Matriks PDF</span>
@@ -507,19 +477,13 @@ export default function MonthlyReportPage() {
               className="btn btn-sm"
               disabled={!canPreview}
               onClick={openPdfPreview}
-              aria-label={
-                isTeacher
-                  ? selectedEntity
-                    ? `Pratinjau PDF ${selectedEntity.name}`
-                    : 'Pratinjau PDF'
-                  : 'Pratinjau PDF daftar siswa'
-              }
+              aria-label={`Pratinjau PDF daftar ${isTeacher ? 'guru' : 'siswa'}`}
               title={
-                isTeacher
-                  ? selectedEntity
-                    ? `Pratinjau PDF ${selectedEntity.name}`
-                    : 'Pilih baris terlebih dahulu'
-                  : `Pratinjau PDF ${filteredEntities.length} siswa`
+                canPreview
+                  ? `Pratinjau PDF ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`
+                  : isTeacher
+                    ? 'Belum ada data guru'
+                    : 'Belum ada data siswa'
               }
             >
               <md-ripple />
@@ -605,16 +569,16 @@ export default function MonthlyReportPage() {
               <thead>
                 <tr>
                   <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                  <SortableTh label="Nama" sortKey="name" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
-                  {!isTeacher && <SortableTh label="NISN" sortKey="nisn" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} style={{ minInlineSize: '9.5rem' }} />}
-                  <SortableTh label={isTeacher ? 'Jabatan' : 'Kelas'} sortKey="group" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} style={{ minInlineSize: '12rem' }} />
-                  <SortableTh label="Hadir" sortKey="hadir" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '5.5rem' }} />
-                  <SortableTh label="Terlambat" sortKey="terlambat" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '6.75rem' }} />
-                  <SortableTh label="Sakit" sortKey="sakit" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '5.25rem' }} />
-                  <SortableTh label="Izin" sortKey="izin" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '5rem' }} />
-                  {isTeacher && <SortableTh label="Dinas" sortKey="dinas" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '5.5rem' }} />}
-                  <SortableTh label="Alpa" sortKey="alpa" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '5rem' }} />
-                  <SortableTh label="% Kehadiran" sortKey="pct" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-right" style={{ minInlineSize: '8rem' }} />
+                  <SortableTh label="Nama" sortKey="name" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem', maxInlineSize: '14rem' }} />
+                  {!isTeacher && <SortableTh label="NISN" sortKey="nisn" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />}
+                  <SortableTh label={isTeacher ? 'Jabatan' : 'Kelas'} sortKey="group" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} style={{ minInlineSize: '9.5rem', maxInlineSize: '13rem' }} />
+                  <SortableTh label="Hadir" sortKey="hadir" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '4.75rem' }} />
+                  <SortableTh label="Terlambat" sortKey="terlambat" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '6rem' }} />
+                  <SortableTh label="Sakit" sortKey="sakit" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '4.75rem' }} />
+                  <SortableTh label="Izin" sortKey="izin" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '4.5rem' }} />
+                  {isTeacher && <SortableTh label="Dinas" sortKey="dinas" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '4.75rem' }} />}
+                  <SortableTh label="Alpa" sortKey="alpa" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '4.5rem' }} />
+                  <SortableTh label="% Kehadiran" sortKey="pct" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-right" style={{ minInlineSize: '7.25rem' }} />
                 </tr>
               </thead>
               <tbody>
@@ -625,25 +589,16 @@ export default function MonthlyReportPage() {
                     </td>
                   </tr>
                 ) : (
-                  sortedMonthlyRows.map(({ entity, summary, group }, idx) => {
-                    const isSelected = selectedEntity?.id === entity.id;
-                    return (
-                      <tr
-                        key={entity.id}
-                        className={`is-selectable${isSelected ? ' is-selected' : ''}`}
-                        tabIndex={0}
-                        onClick={() => setSelectedEntityId(entity.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            setSelectedEntityId(entity.id);
-                          }
-                        }}
-                      >
+                  sortedMonthlyRows.map(({ entity, summary, group }, idx) => (
+                      <tr key={entity.id}>
                         <td className="num">{idx + 1}</td>
-                        <td className="cell-wrap" style={{ fontWeight: 600 }}>{entity.name}</td>
+                        <td className="cell-wrap" style={{ fontWeight: 600 }}>
+                          <span className="cell-two-lines" title={entity.name}>{entity.name}</span>
+                        </td>
                         {!isTeacher && <td className="num">{(entity as Student).nisn || '-'}</td>}
-                        <td className="cell-wrap">{group}</td>
+                        <td className="cell-wrap">
+                          <span className="cell-two-lines" title={group}>{group}</span>
+                        </td>
                         <td className="num col-num-center">{summary.hadir}</td>
                         <td className="num col-num-center">{summary.terlambat}</td>
                         <td className="num col-num-center">{summary.sakit}</td>
@@ -652,8 +607,7 @@ export default function MonthlyReportPage() {
                         <td className="num col-num-center">{summary.alpa}</td>
                         <td className="num col-num-right">{summary.pct}</td>
                       </tr>
-                    );
-                  })
+                  ))
                 )}
               </tbody>
             </table>

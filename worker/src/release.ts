@@ -2,15 +2,15 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.3.0',
+  version: '2.4.0',
   releasedAt: '27 Desember 2026',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Kartu QR vertikal ukuran statis KTP (53,98 x 85,6 mm) dengan gulir horizontal khusus mobile serta ekspor JPG dan PDF seragam',
-    'Sortir kolom di seluruh tabel data, lebar kolom lebih lega tanpa terpotong ke bawah, serta urutan kelas natural sesuai tingkat',
-    'Standar dokumen resmi PDF & cetak A4 (kop surat, garis ganda, tanda tangan rapi, dan nomor halaman) serta ekspor langsung Matriks PDF',
-    'Bar tombol aksi sejajar judul halaman, navigasi sidebar lebih rapi, logo lembaga di halaman masuk, Kiosk ringkas, dan tingkat kelas angka',
+    'Matriks PDF Rekap Bulanan guru menampilkan seluruh guru aktif sekaligus tanpa perlu menandai baris',
+    'Jadwal mengajar terintegrasi otomatis dengan hari operasional dan aturan jam masuk/pulang di Pengaturan',
+    'Kolom teks panjang pada seluruh tabel dibatasi rapi maksimal 2 baris, tab Pengaturan diberi border, dan status/tugas tampil bersih tanpa latar belakang',
+    'Penyeragaman istilah "Keterangan" di seluruh laporan, modal, validasi, serta file ekspor PDF dan Excel',
   ],
 } as const;
 

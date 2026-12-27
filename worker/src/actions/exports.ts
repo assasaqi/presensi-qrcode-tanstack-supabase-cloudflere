@@ -1,9 +1,9 @@
 import { activeAcademicYearRow, getSetting, HttpError, requireUser, withCookies, type Ctx } from '../context';
 import { chunk, selectAll } from '../db';
-import { buildDailyExportDataset, buildMonthlyMatrix, buildMonthlyMatrixBatch, holidaysInRange, principalTitle, teacherMonthlyDataset, teacherMonthlyPages } from '../export/datasets';
+import { buildDailyExportDataset, buildMonthlyMatrix, buildMonthlyMatrixBatch, holidaysInRange, principalTitle, teacherMonthlyDataset } from '../export/datasets';
 import { LOGO_BUCKET, downloadLogo, resolveLogoDataUri } from '../export/logo';
 import { drawAttendanceReportPdf, drawQrCardsPdf, type QrCardItem } from '../export/pdf';
-import type { DocumentPage, ExportPayload } from '../export/types';
+import type { ExportPayload } from '../export/types';
 import { buildAttendanceXlsx, buildImportTemplateXlsx } from '../export/xlsx';
 import { resolveGuruTeacher } from '../pages/guru';
 import type { ClassWithTeacher } from '../pages/shared';
@@ -142,7 +142,7 @@ export async function dailyExportAction(ctx: Ctx): Promise<Response> {
   });
 }
 
-/** GET /reports/monthly/export — matriks bulanan (PDF/XLSX) atau rekap semua guru (PDF). */
+/** GET /reports/monthly/export — matriks bulanan seluruh guru atau siswa (PDF/XLSX). */
 export async function monthlyExportAction(ctx: Ctx): Promise<Response> {
   const user = await requireUser(ctx, ['admin', 'wali_kelas']);
   const setting = await getSetting(ctx);
@@ -158,9 +158,9 @@ export async function monthlyExportAction(ctx: Ctx): Promise<Response> {
   const searchQuery = (sp.get('q') ?? '').trim().toLowerCase();
   const month = sanitizeMonth(sp.get('month'), local.date.slice(0, 7));
 
-  const allTeachersPdf = target === 'teacher' && format === 'pdf' && entityId <= 0;
+  const allTeachersMatrix = target === 'teacher' && entityId <= 0;
   const allStudentsMatrix = target === 'student' && entityId <= 0;
-  if (entityId <= 0 && !allTeachersPdf && !allStudentsMatrix) {
+  if (entityId <= 0 && !allTeachersMatrix && !allStudentsMatrix) {
     throw new HttpError(404, 'Data tidak ditemukan.');
   }
 
@@ -193,7 +193,7 @@ export async function monthlyExportAction(ctx: Ctx): Promise<Response> {
       }
       entity = { id: Number(row.id), name: row.name, nip: null, nisn: row.nisn ?? null, className: embeddedClassName(row) };
     }
-  } else if (!allTeachersPdf && !allStudentsMatrix) {
+  } else if (!allTeachersMatrix && !allStudentsMatrix) {
     if (target === 'teacher') {
       const { data, error } = await ctx.db.from('teachers').select('*').eq('id', entityId).maybeSingle();
       if (error) throw new Error(error.message);
@@ -214,43 +214,72 @@ export async function monthlyExportAction(ctx: Ctx): Promise<Response> {
   }
 
   const periodLabel = `Bulan: ${formatMonthId(month)}`;
-
-  // Rekap bulanan semua guru aktif: satu halaman per guru.
-  if (allTeachersPdf && user.role !== 'wali_kelas') {
-    const pages = await teacherMonthlyPages(ctx, month);
-    const documentPages: DocumentPage[] =
-      pages.length > 0
-        ? pages
-        : [
-            {
-              teacherId: 0,
-              title: 'Riwayat Kehadiran Harian Guru',
-              periodLabel,
-              targetLabel: 'Semua Guru',
-              headers: ['No', 'Tanggal', 'Masuk', 'Pulang', 'Status', 'Catatan'],
-              rows: [],
-              summaryRow: null,
-              summaryNote: null,
-              centerCols: [0, 2, 3],
-              rightCols: [],
-            },
-          ];
-    return sendExport(ctx, 'pdf', `presensiqr-rekap-bulanan-guru-${month}-${localStamp(local)}`, {
-      title: 'Riwayat Kehadiran Harian Guru',
-      periodLabel,
-      targetLabel: 'Semua Guru',
-      headers: [],
-      rows: [],
-      summaryRow: null,
-      summaryNote: null,
-      centerCols: [],
-      rightCols: [],
-      documentPages,
-    });
-  }
-
   const { start, end } = monthRange(month);
   const holidayDates = await holidaysInRange(ctx, start, end);
+
+  // Matriks bulanan seluruh guru aktif (opsional difilter q).
+  if (allTeachersMatrix) {
+    const rawTeachers = await selectAll<TeacherRow>(() =>
+      ctx.db.from('teachers').select('*').eq('is_active', true).order('name').order('id') as never,
+    );
+
+    const filteredTeachers = searchQuery
+      ? rawTeachers.filter(
+          (t) =>
+            t.name.toLowerCase().includes(searchQuery) ||
+            (t.nip ?? '').toLowerCase().includes(searchQuery),
+        )
+      : rawTeachers;
+
+    const teacherIds = filteredTeachers.map((t) => Number(t.id));
+    const recordsByEntity = new Map<number, Map<string, AttendanceRow>>();
+    for (const part of chunk(teacherIds, 100)) {
+      const rows = await selectAll<AttendanceRow>(() =>
+        ctx.db
+          .from('attendances')
+          .select('*')
+          .eq('attendable_type', 'teacher')
+          .in('attendable_id', part)
+          .gte('date', start)
+          .lte('date', end)
+          .order('id') as never,
+      );
+      for (const rec of rows) {
+        const tid = Number(rec.attendable_id);
+        let map = recordsByEntity.get(tid);
+        if (!map) {
+          map = new Map<string, AttendanceRow>();
+          recordsByEntity.set(tid, map);
+        }
+        map.set(String(rec.date).slice(0, 10), rec);
+      }
+    }
+
+    const matrix = buildMonthlyMatrixBatch({
+      setting,
+      target: 'teacher',
+      entities: filteredTeachers.map((t) => ({ id: Number(t.id), name: t.name })),
+      month,
+      recordsByEntity,
+      holidayDates,
+    });
+
+    return sendExport(ctx, format, `presensiqr-matriks-guru-${month}-${localStamp(local)}`, {
+      title: 'Matriks Kehadiran Bulanan Guru',
+      periodLabel,
+      targetLabel: `Semua Guru · ${filteredTeachers.length} guru`,
+      headers: matrix.headers,
+      rows: matrix.rows,
+      summaryRow: matrix.summaryRow,
+      summaryNote: null,
+      centerCols: [],
+      rightCols: [matrix.headers.length - 1],
+      homeroomSignatory: null,
+      matrix: true,
+      legend: matrix.legend,
+      offDayCols: matrix.offDayCols,
+    });
+  }
 
   // Matriks bulanan seluruh siswa (per kelas / semua kelas yang difilter).
   if (allStudentsMatrix) {

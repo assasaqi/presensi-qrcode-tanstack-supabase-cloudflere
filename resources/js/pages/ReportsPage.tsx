@@ -77,7 +77,7 @@ const LOG_FIELD_LABELS: Record<string, string> = {
   check_in: 'Jam Masuk',
   checkOut: 'Jam Pulang',
   check_out: 'Jam Pulang',
-  notes: 'Catatan',
+  notes: 'Keterangan',
   date: 'Tanggal',
 };
 
@@ -487,7 +487,7 @@ export default function ReportsPage() {
 
     const trimmed = formNotes.trim();
     if (requiresNote(formStatus) && trimmed === '') {
-      setFormError('Catatan wajib diisi untuk status Sakit, Izin, atau Dinas Luar.');
+      setFormError('Keterangan wajib diisi untuk status Sakit, Izin, atau Dinas Luar.');
       return;
     }
 
@@ -733,16 +733,16 @@ export default function ReportsPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <SortableTh label="Nama" sortKey="name" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
-                    {!isTeacher && <SortableTh label="NISN" sortKey="nisn" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '9.5rem' }} />}
-                    {!isTeacher && <SortableTh label="Jenis Kelamin" sortKey="gender" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ textAlign: 'center', minInlineSize: '8.5rem' }} />}
-                    <SortableTh label={isTeacher ? 'Jabatan' : 'Kelas'} sortKey="group" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '12rem' }} />
-                    <SortableTh label="Masuk" sortKey="checkIn" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
-                    <SortableTh label="Pulang" sortKey="checkOut" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
-                    <SortableTh label="Status" sortKey="status" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
-                    <SortableTh label="Catatan" sortKey="notes" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '14rem' }} />
+                    <SortableTh label="Nama" sortKey="name" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem', maxInlineSize: '14rem' }} />
+                    {!isTeacher && <SortableTh label="NISN" sortKey="nisn" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />}
+                    {!isTeacher && <SortableTh label="Jenis Kelamin" sortKey="gender" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ textAlign: 'center', minInlineSize: '7.5rem' }} />}
+                    <SortableTh label={isTeacher ? 'Jabatan' : 'Kelas'} sortKey="group" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '9.5rem', maxInlineSize: '13rem' }} />
+                    <SortableTh label="Masuk" sortKey="checkIn" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '5.5rem' }} />
+                    <SortableTh label="Pulang" sortKey="checkOut" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '5.5rem' }} />
+                    <SortableTh label="Status" sortKey="status" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
+                    <SortableTh label="Keterangan" sortKey="notes" sort={dailySort} onToggle={(k) => setDailySort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem', maxInlineSize: '14rem' }} />
                     {canManageAttendance && (
-                      <th scope="col" className="no-print" style={{ textAlign: 'right', minInlineSize: '7.5rem' }}>
+                      <th scope="col" className="no-print" style={{ textAlign: 'right', minInlineSize: '6rem' }}>
                         Aksi
                       </th>
                     )}
@@ -767,14 +767,18 @@ export default function ReportsPage() {
                       return (
                         <tr key={entity.id}>
                           <td className="num">{idx + 1}</td>
-                          <td className="cell-wrap" style={{ fontWeight: 600 }}>{entity.name}</td>
+                          <td className="cell-wrap" style={{ fontWeight: 600 }}>
+                            <span className="cell-two-lines" title={entity.name}>{entity.name}</span>
+                          </td>
                           {!isTeacher && <td className="num">{(entity as Student).nisn || '-'}</td>}
                           {!isTeacher && (
                             <td className="num" style={{ textAlign: 'center' }}>
                               {(entity as Student).gender || '-'}
                             </td>
                           )}
-                          <td className="cell-wrap">{groupLabel}</td>
+                          <td className="cell-wrap">
+                            <span className="cell-two-lines" title={groupLabel}>{groupLabel}</span>
+                          </td>
                           <td className="num">{rec?.checkIn ?? '-'}</td>
                           <td className="num">{rec?.checkOut ?? '-'}</td>
                           <td>
@@ -812,7 +816,7 @@ export default function ReportsPage() {
                                     ? {
                                         key: 'edit',
                                         label: 'Edit Kehadiran',
-                                        title: 'Edit status & catatan kehadiran',
+                                        title: 'Edit status & keterangan kehadiran',
                                         iconOnly: true,
                                         disabled: isActionDisabled,
                                         icon: <PencilSimple size={14} aria-hidden="true" />,
@@ -898,11 +902,11 @@ export default function ReportsPage() {
               <table className="report-table audit-log-table">
                 <thead>
                   <tr>
-                    <SortableTh label="Waktu" sortKey="createdAt" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '9rem' }} />
-                    <SortableTh label="Aktor" sortKey="actorName" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '14rem' }} />
-                    <SortableTh label="Aksi" sortKey="action" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem' }} />
-                    <th scope="col" style={{ minInlineSize: '20rem' }}>Perubahan</th>
-                    <SortableTh label="Alasan" sortKey="reason" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
+                    <SortableTh label="Waktu" sortKey="createdAt" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '8rem' }} />
+                    <SortableTh label="Aktor" sortKey="actorName" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem', maxInlineSize: '14rem' }} />
+                    <SortableTh label="Aksi" sortKey="action" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '9rem' }} />
+                    <th scope="col" style={{ minInlineSize: '16rem' }}>Perubahan</th>
+                    <SortableTh label="Alasan" sortKey="reason" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '11rem' }} />
                   </tr>
                 </thead>
                 <tbody>
@@ -1107,7 +1111,7 @@ export default function ReportsPage() {
           )}
           <div className="field">
             <label htmlFor="attendance-notes">
-              Catatan{' '}
+              Keterangan{' '}
               {requiresNote(formStatus) && (
                 <span aria-hidden="true" style={{ color: 'var(--err-fg)' }}>
                   *
@@ -1133,7 +1137,7 @@ export default function ReportsPage() {
             />
             {requiresNote(formStatus) && !formError && (
               <span className="cell-sub">
-                Catatan wajib diisi untuk status Sakit, Izin, atau Dinas Luar.
+                Keterangan wajib diisi untuk status Sakit, Izin, atau Dinas Luar.
               </span>
             )}
             {formError && (

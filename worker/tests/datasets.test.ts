@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildMonthlyMatrix,
+  buildMonthlyMatrixBatch,
   isNonWorkingDay,
   matrixCode,
   matrixLegend,
@@ -147,5 +148,28 @@ describe('dataset helpers', () => {
     expect(result.row.slice(2, 2 + 28)[1]).toBe('D'); // tgl 2
     expect(result.row.slice(-7)).toEqual([0, 0, 0, 0, 1, 0, '100%']);
     expect(result.legend).toContain('Dinas Luar');
+  });
+
+  it('buildMonthlyMatrixBatch menyusun matriks seluruh guru sekaligus beserta baris total', () => {
+    const recordsByEntity = new Map<number, Map<string, AttendanceRow>>([
+      [1, new Map([['2026-12-01', { ...rec('2026-12-01', 'hadir'), attendable_type: 'teacher' as const, attendable_id: 1 }]])],
+      [2, new Map([['2026-12-01', { ...rec('2026-12-01', 'terlambat'), attendable_type: 'teacher' as const, attendable_id: 2 }]])],
+    ]);
+    const result = buildMonthlyMatrixBatch({
+      setting: baseSetting,
+      target: 'teacher',
+      entities: [
+        { id: 1, name: 'Guru Pertama' },
+        { id: 2, name: 'Guru Kedua' },
+      ],
+      month: '2026-12',
+      recordsByEntity,
+      holidayDates: new Set(),
+    });
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows[0]?.slice(0, 3)).toEqual([1, 'Guru Pertama', 'H']);
+    expect(result.rows[1]?.slice(0, 3)).toEqual([2, 'Guru Kedua', 'T']);
+    expect(result.summaryRow[1]).toBe('Total');
+    expect(result.summaryRow.slice(-7)).toEqual([1, 1, 0, 0, 0, 0, '100%']);
   });
 });

@@ -286,16 +286,16 @@ export default function PicketSchedulePage() {
                   <th scope="col" style={{ inlineSize: '3.25rem', textAlign: 'center' }}>
                     No
                   </th>
-                  <SortableTh label="Hari" sortKey="day" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
-                  <SortableTh label="Jam Masuk" sortKey="jamMasuk" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '7rem' }} />
-                  <SortableTh label="Jam Pulang" sortKey="jamPulang" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '7rem' }} />
-                  <SortableTh label="Nama Guru" sortKey="teacherName" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} className="col-nama-guru" style={{ minInlineSize: '16rem' }} />
-                  <SortableTh label="Kegiatan" sortKey="kegiatan" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} className="col-kegiatan" style={{ minInlineSize: '16rem' }} />
+                  <SortableTh label="Hari" sortKey="day" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
+                  <SortableTh label="Jam Masuk" sortKey="jamMasuk" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
+                  <SortableTh label="Jam Pulang" sortKey="jamPulang" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
+                  <SortableTh label="Nama Guru" sortKey="teacherName" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} className="col-nama-guru" style={{ minInlineSize: '10.5rem', maxInlineSize: '13.5rem' }} />
+                  <SortableTh label="Kegiatan" sortKey="kegiatan" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} className="col-kegiatan" style={{ minInlineSize: '10.5rem', maxInlineSize: '14rem' }} />
                   {canManage && (
                     <th
                       scope="col"
                       className="col-aksi no-print"
-                      style={{ minInlineSize: '7.5rem', textAlign: 'right' }}
+                      style={{ minInlineSize: '6rem', textAlign: 'right' }}
                     >
                       Aksi
                     </th>
@@ -322,9 +322,9 @@ export default function PicketSchedulePage() {
                       </td>
                       <td className="num picket-time-cell">{row.jamMasuk || '-'}</td>
                       <td className="num picket-time-cell">{row.jamPulang || '-'}</td>
-                      <td className="col-nama-guru">
+                      <td className="col-nama-guru cell-wrap">
                         <div className="picket-teacher-cell">
-                          <span className="col-equal-text" style={{ fontWeight: 600 }}>
+                          <span className="col-equal-text cell-two-lines" style={{ fontWeight: 600 }} title={row.teacherName}>
                             {row.teacherName}
                           </span>
                           {row.teacherActive === false && (

@@ -65,7 +65,7 @@ export async function monthHolidayDates(ctx: Ctx, start: string, end: string): P
 
 /** Dataset rekap bulanan pribadi guru (format sama dengan ekspor portal Guru). */
 export function buildTeacherMonthlyDataset(teacher: TeacherRow, month: string, records: AttendanceRow[]): Omit<DocumentPage, 'teacherId'> {
-  const headers = ['No', 'Tanggal', 'Masuk', 'Pulang', 'Status', 'Catatan'];
+  const headers = ['No', 'Tanggal', 'Masuk', 'Pulang', 'Status', 'Keterangan'];
   const counts: Record<string, number> = { hadir: 0, terlambat: 0, sakit: 0, izin: 0, dinas: 0, alpa: 0 };
   const rows: (string | number)[][] = [];
   records.forEach((rec, idx) => {
@@ -198,8 +198,8 @@ export async function buildDailyExportDataset(ctx: Ctx, target: 'teacher' | 'stu
 
   const headers =
     target === 'teacher'
-      ? ['No', 'Nama Guru', 'Jabatan', 'Masuk', 'Pulang', 'Status', 'Catatan']
-      : ['No', 'Nama Siswa', 'NISN', 'Jenis Kelamin', 'Kelas', 'Masuk', 'Pulang', 'Status', 'Catatan'];
+      ? ['No', 'Nama Guru', 'Jabatan', 'Masuk', 'Pulang', 'Status', 'Keterangan']
+      : ['No', 'Nama Siswa', 'NISN', 'Jenis Kelamin', 'Kelas', 'Masuk', 'Pulang', 'Status', 'Keterangan'];
 
   const counts: Record<string, number> = { hadir: 0, terlambat: 0, sakit: 0, izin: 0, dinas: 0, alpa: 0, belum: 0 };
   const rows: (string | number)[][] = [];

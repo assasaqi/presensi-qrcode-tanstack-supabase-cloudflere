@@ -691,13 +691,13 @@ export default function SettingsPage() {
               <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabel tahun ajaran">
                 <table>
                   <thead>
-                    <tr>
+                      <tr>
                       <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                      <SortableTh label="Tahun Ajaran" sortKey="name" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '11rem' }} />
-                      <SortableTh label="Semester" sortKey="semester" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '8rem' }} />
-                      <SortableTh label="Periode" sortKey="period" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '15rem' }} />
-                      <SortableTh label="Status" sortKey="status" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
-                      <th scope="col" style={{ textAlign: 'right', minInlineSize: '7.5rem' }}>Aksi</th>
+                      <SortableTh label="Tahun Ajaran" sortKey="name" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '9.5rem' }} />
+                      <SortableTh label="Semester" sortKey="semester" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '7rem' }} />
+                      <SortableTh label="Periode" sortKey="period" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '13rem' }} />
+                      <SortableTh label="Status" sortKey="status" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
+                      <th scope="col" style={{ textAlign: 'right', minInlineSize: '6rem' }}>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -762,13 +762,13 @@ export default function SettingsPage() {
                   <thead>
                     <tr>
                       <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                      <SortableTh label="Sasaran" sortKey="target" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
-                      <SortableTh label="Berlaku Pada" sortKey="day" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '11rem' }} />
-                      <SortableTh label="Masuk" sortKey="checkIn" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
-                      <SortableTh label="Toleransi" sortKey="tolerance" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '8rem' }} />
-                      <SortableTh label="Batas Masuk" sortKey="cutoff" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
-                      <SortableTh label="Mulai Pulang" sortKey="checkOut" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
-                      <th scope="col" style={{ textAlign: 'right', minInlineSize: '7rem' }}>Aksi</th>
+                      <SortableTh label="Sasaran" sortKey="target" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
+                      <SortableTh label="Berlaku Pada" sortKey="day" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '9rem' }} />
+                      <SortableTh label="Masuk" sortKey="checkIn" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '5.5rem' }} />
+                      <SortableTh label="Toleransi" sortKey="tolerance" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
+                      <SortableTh label="Batas Masuk" sortKey="cutoff" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
+                      <SortableTh label="Mulai Pulang" sortKey="checkOut" sort={ruleSort} onToggle={(k) => setRuleSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
+                      <th scope="col" style={{ textAlign: 'right', minInlineSize: '6rem' }}>Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -846,12 +846,12 @@ export default function SettingsPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <SortableTh label="Nama" sortKey="name" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
-                    <SortableTh label="Nama Pengguna" sortKey="username" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '12rem' }} />
-                    <SortableTh label="Peran" sortKey="role" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem' }} />
-                    <SortableTh label="PIN Pemindai QR" sortKey="pin" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem' }} />
-                    <SortableTh label="Status" sortKey="status" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
-                    <th scope="col" style={{ textAlign: 'right', minInlineSize: '7rem' }}>Aksi</th>
+                    <SortableTh label="Nama" sortKey="name" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem', maxInlineSize: '14rem' }} />
+                    <SortableTh label="Nama Pengguna" sortKey="username" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem' }} />
+                    <SortableTh label="Peran" sortKey="role" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
+                    <SortableTh label="PIN Pemindai QR" sortKey="pin" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '9rem' }} />
+                    <SortableTh label="Status" sortKey="status" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
+                    <th scope="col" style={{ textAlign: 'right', minInlineSize: '6rem' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -860,9 +860,11 @@ export default function SettingsPage() {
                     return (
                       <tr key={u.id}>
                         <td className="num">{idx + 1}</td>
-                        <td style={{ fontWeight: 600 }}>
-                          {u.name}
-                          {isSelf && <span className="cell-sub"> (Anda)</span>}
+                        <td className="cell-wrap" style={{ fontWeight: 600 }}>
+                          <span className="cell-two-lines" title={`${u.name}${isSelf ? ' (Anda)' : ''}`}>
+                            {u.name}
+                            {isSelf && <span className="cell-sub"> (Anda)</span>}
+                          </span>
                         </td>
                         <td className="mono" style={{ fontSize: '0.8rem' }}>{u.username}</td>
                         <td>

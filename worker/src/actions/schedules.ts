@@ -43,7 +43,7 @@ async function validateScheduleInput(ctx: Ctx, data: Data): Promise<ScheduleInpu
 
   if (teacherId === null) errors.teacher_id = 'Guru wajib dipilih.';
   if (dayOfWeek === null) errors.day_of_week = 'Hari wajib dipilih.';
-  else if (dayOfWeek < 1 || dayOfWeek > 6) errors.day_of_week = 'Hari tidak valid.';
+  else if (dayOfWeek < 1 || dayOfWeek > 7) errors.day_of_week = 'Hari tidak valid.';
   if (mapel === '') errors.mapel = 'Mata pelajaran wajib diisi.';
   else if (mapel.length > 150) errors.mapel = 'Mata pelajaran maksimal 150 karakter.';
   if (kelas === '') errors.kelas = 'Kelas wajib diisi.';

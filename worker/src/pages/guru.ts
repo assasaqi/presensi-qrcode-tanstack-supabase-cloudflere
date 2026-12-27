@@ -1,8 +1,8 @@
 import { getSetting, HttpError, type Ctx } from '../context';
 import { selectAll } from '../db';
-import { serializeAttendance, serializeTeacher } from '../serialize';
+import { serializeAttendance, serializeRule, serializeTeacher } from '../serialize';
 import { monthRange, nowInTz, sanitizeMonth } from '../time';
-import type { AttendanceRow, TeacherRow, TeachingScheduleRow } from '../types';
+import type { AttendanceRow, AttendanceRuleRow, TeacherRow, TeachingScheduleRow } from '../types';
 import { baseProps } from './shared';
 
 export async function resolveGuruTeacher(ctx: Ctx): Promise<TeacherRow> {
@@ -35,7 +35,7 @@ export async function renderGuru(ctx: Ctx, tab: 'daily' | 'schedule'): Promise<R
   const selectedMonth = sanitizeMonth(url.searchParams.get('month'), today.slice(0, 7));
   const { start, end } = monthRange(selectedMonth);
 
-  const [todayRes, monthAttendances, schedules] = await Promise.all([
+  const [todayRes, monthAttendances, schedules, rulesRes] = await Promise.all([
     ctx.db
       .from('attendances')
       .select('*')
@@ -58,6 +58,7 @@ export async function renderGuru(ctx: Ctx, tab: 'daily' | 'schedule'): Promise<R
     selectAll<TeachingScheduleRow>(() =>
       ctx.db.from('teaching_schedules').select('*').eq('teacher_id', teacher.id).order('day_of_week').order('id') as never,
     ),
+    ctx.db.from('attendance_rules').select('*').order('target_type').order('day_of_week').order('id'),
   ]);
 
   const base = await baseProps(ctx);
@@ -65,6 +66,7 @@ export async function renderGuru(ctx: Ctx, tab: 'daily' | 'schedule'): Promise<R
     ...base,
     activeReportTab: tab,
     teachingSchedules: schedules.map(serializeScheduleRow),
+    attendanceRules: ((rulesRes.data ?? []) as AttendanceRuleRow[]).map(serializeRule),
     today,
     teacher: serializeTeacher(teacher, false),
     filters: { month: selectedMonth },

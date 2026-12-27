@@ -2,8 +2,9 @@ import { normalizeClass, parseJamSlots } from '../actions/schedules';
 import { activeAcademicYearRow, type Ctx } from '../context';
 import { selectAll } from '../db';
 import { teacherPositionLabel } from '../serialize';
+import { serializeRule } from '../serialize';
 import { DAY_LABELS } from '../time';
-import type { TeacherRow, TeachingScheduleRow } from '../types';
+import type { AttendanceRuleRow, TeacherRow, TeachingScheduleRow } from '../types';
 import { baseProps, compareClassOrder, sortClasses } from './shared';
 
 interface ScheduleWithTeacher extends TeachingScheduleRow {
@@ -56,7 +57,10 @@ export async function renderTeachingSchedules(ctx: Ctx): Promise<Record<string, 
   const activeYear = await activeAcademicYearRow(ctx.db);
   let classQuery = ctx.db.from('classes').select('name, level, id').order('name').order('id');
   if (activeYear) classQuery = classQuery.eq('academic_year_id', activeYear.id);
-  const { data: classRows } = await classQuery;
+  const [{ data: classRows }, { data: rulesData }] = await Promise.all([
+    classQuery,
+    ctx.db.from('attendance_rules').select('*').order('target_type').order('day_of_week').order('id'),
+  ]);
   const sortedClassRows = sortClasses((classRows ?? []) as { name: string; level?: string; id: number }[]);
   const seen = new Set<string>();
   const classes: string[] = [];
@@ -79,6 +83,7 @@ export async function renderTeachingSchedules(ctx: Ctx): Promise<Record<string, 
       isActive: Boolean(t.is_active),
     })),
     classes,
+    attendanceRules: ((rulesData ?? []) as AttendanceRuleRow[]).map(serializeRule),
   };
 }
 

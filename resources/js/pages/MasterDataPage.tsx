@@ -773,12 +773,12 @@ export default function MasterDataPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <SortableTh label="Nama" sortKey="name" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
-                    <SortableTh label="NISN" sortKey="nisn" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem' }} />
-                    <SortableTh label="Jenis Kelamin" sortKey="gender" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '8.5rem' }} />
-                    <SortableTh label="Kelas" sortKey="className" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
-                    <SortableTh label="Status" sortKey="status" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
-                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap', minInlineSize: '7rem' }}>Aksi</th>
+                    <SortableTh label="Nama" sortKey="name" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem', maxInlineSize: '14rem' }} />
+                    <SortableTh label="NISN" sortKey="nisn" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
+                    <SortableTh label="Jenis Kelamin" sortKey="gender" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '7.5rem' }} />
+                    <SortableTh label="Kelas" sortKey="className" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
+                    <SortableTh label="Status" sortKey="status" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '5.5rem' }} />
+                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap', minInlineSize: '6rem' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -792,12 +792,14 @@ export default function MasterDataPage() {
                     pagedStudents.map((s, idx) => (
                       <tr key={s.id}>
                         <td className="num">{(pageIndex - 1) * PAGE_SIZE + idx + 1}</td>
-                        <td style={{ fontWeight: 600 }}>{s.name}</td>
+                        <td className="cell-wrap" style={{ fontWeight: 600 }}>
+                          <span className="cell-two-lines" title={s.name}>{s.name}</span>
+                        </td>
                         <td className="num">{s.nisn || '-'}</td>
                         <td className="col-num-center">{s.gender}</td>
                         <td>{classMap.get(s.classId)?.name ?? '-'}</td>
                         <td>
-                          <span className="status-tag" data-tone={s.isActive ? 'ok' : 'err'}>
+                          <span className={`status-text ${s.isActive ? 'is-ok' : 'is-err'}`}>
                             {s.isActive ? 'Aktif' : 'Nonaktif'}
                           </span>
                         </td>
@@ -913,12 +915,12 @@ export default function MasterDataPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <SortableTh label="Nama" sortKey="name" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '17rem' }} />
-                    <SortableTh label="PegID" sortKey="pegId" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem' }} />
-                    <SortableTh label="Jabatan" sortKey="position" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '13rem' }} />
-                    <SortableTh label="Tugas Tambahan" sortKey="tasks" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '15rem' }} />
-                    <SortableTh label="Status" sortKey="status" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
-                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap', minInlineSize: '7rem' }}>Aksi</th>
+                    <SortableTh label="Nama" sortKey="name" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem', maxInlineSize: '13rem' }} />
+                    <SortableTh label="PegID" sortKey="pegId" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
+                    <SortableTh label="Jabatan" sortKey="position" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem', maxInlineSize: '13rem' }} />
+                    <SortableTh label="Tugas Tambahan" sortKey="tasks" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '9.5rem', maxInlineSize: '13rem' }} />
+                    <SortableTh label="Status" sortKey="status" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '5.5rem' }} />
+                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap', minInlineSize: '6rem' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -935,24 +937,24 @@ export default function MasterDataPage() {
                       return (
                       <tr key={t.id}>
                         <td className="num">{(pageIndex - 1) * PAGE_SIZE + idx + 1}</td>
-                        <td style={{ fontWeight: 600 }}>{t.name}</td>
+                        <td className="cell-wrap" style={{ fontWeight: 600 }}>
+                          <span className="cell-two-lines" title={t.name}>{t.name}</span>
+                        </td>
                         <td className="num">{t.nip || t.nuptk || '-'}</td>
-                        <td>{t.position}</td>
-                        <td>
+                        <td className="cell-wrap">
+                          <span className="cell-two-lines" title={t.position}>{t.position}</span>
+                        </td>
+                        <td className="cell-wrap">
                           {(t.additionalTasks ?? []).length > 0 ? (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
-                              {(t.additionalTasks ?? []).map((task) => (
-                                <span key={task} className="status-tag" data-tone="info">
-                                  {task}
-                                </span>
-                              ))}
-                            </div>
+                            <span className="cell-two-lines" title={(t.additionalTasks ?? []).join(', ')}>
+                              {(t.additionalTasks ?? []).join(', ')}
+                            </span>
                           ) : (
                             <span className="cell-sub">-</span>
                           )}
                         </td>
                         <td>
-                          <span className="status-tag" data-tone={t.isActive ? 'ok' : 'err'}>
+                          <span className={`status-text ${t.isActive ? 'is-ok' : 'is-err'}`}>
                             {t.isActive ? 'Aktif' : 'Nonaktif'}
                           </span>
                         </td>
@@ -1085,11 +1087,11 @@ export default function MasterDataPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <SortableTh label="Kelas" sortKey="name" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '9rem' }} />
-                    <SortableTh label="Tingkat" sortKey="level" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
-                    <SortableTh label="Tahun Ajaran" sortKey="year" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '13rem' }} />
-                    <SortableTh label="Wali Kelas" sortKey="wali" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '16rem' }} />
-                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap', minInlineSize: '7rem' }}>Aksi</th>
+                    <SortableTh label="Kelas" sortKey="name" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
+                    <SortableTh label="Tingkat" sortKey="level" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
+                    <SortableTh label="Tahun Ajaran" sortKey="year" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '11rem' }} />
+                    <SortableTh label="Wali Kelas" sortKey="wali" sort={classSort} onToggle={(k) => setClassSort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem', maxInlineSize: '14rem' }} />
+                    <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap', minInlineSize: '6rem' }}>Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1109,7 +1111,11 @@ export default function MasterDataPage() {
                             <td style={{ fontWeight: 700 }}>{c.name}</td>
                             <td className="num">{formatNumericClassLevel(c.level)}</td>
                             <td>{y ? `${y.name} (${y.semester})` : '-'}</td>
-                            <td>{homeroom?.name ?? 'Belum ditentukan'}</td>
+                            <td className="cell-wrap">
+                              <span className="cell-two-lines" title={homeroom?.name ?? 'Belum ditentukan'}>
+                                {homeroom?.name ?? 'Belum ditentukan'}
+                              </span>
+                            </td>
                             <td className="col-num-right" style={{ whiteSpace: 'nowrap' }}>
                               <RowActionMenu
                                 ariaLabel={`Aksi kelas ${c.name}`}
