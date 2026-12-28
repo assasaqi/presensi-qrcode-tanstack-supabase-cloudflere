@@ -38,6 +38,8 @@ export interface ExportPayload {
   rightCols?: number[];
   homeroomSignatory?: { className: string; name: string; nip: string } | null;
   matrix?: boolean;
+  compact?: boolean;
+  orientation?: 'portrait' | 'landscape';
   legend?: string | null;
   offDayCols?: number[];
   documentPages?: DocumentPage[] | null;

@@ -536,7 +536,7 @@ export default function KioskPage() {
       <div className="kiosk-stage">
         <div className="page-header">
           <div>
-            <h1 className="page-title">Pemindai QR Presensi</h1>
+            <h1 className="page-title">Pemindai QR</h1>
           </div>
           {!topbarAccessorySlot && kioskTopbarControls}
         </div>
@@ -550,22 +550,23 @@ export default function KioskPage() {
 
         {isPiketGeofenced && (
           <div
-            className="feedback-card"
+            className="feedback-card kiosk-location-banner"
             data-tone={picketLocation.status === 'ready' ? 'ok' : picketLocation.status === 'checking' ? 'info' : 'warn'}
             role="status"
           >
-            <MapPin size={20} weight="fill" aria-hidden="true" />
-            <span>
-              {picketLocation.status === 'ready'
-                ? `Lokasi terverifikasi (${picketLocation.distanceMeters ?? 0} m dari madrasah).`
-                : picketLocation.status === 'checking'
-                  ? 'Memeriksa koordinat GPS madrasah...'
-                  : picketLocation.errorMessage || 'Menunggu verifikasi lokasi GPS.'}
-            </span>
+            <div className="kiosk-location-info">
+              <MapPin size={18} weight="fill" aria-hidden="true" />
+              <span>
+                {picketLocation.status === 'ready'
+                  ? `Lokasi terverifikasi (${picketLocation.distanceMeters ?? 0} m dari madrasah).`
+                  : picketLocation.status === 'checking'
+                    ? 'Memeriksa koordinat GPS madrasah...'
+                    : picketLocation.errorMessage || 'Menunggu verifikasi lokasi GPS.'}
+              </span>
+            </div>
             <button
               type="button"
-              className="btn btn-sm"
-              style={{ marginInlineStart: 'auto' }}
+              className="btn btn-sm kiosk-gps-btn"
               onClick={() => void picketLocation.refreshLocation()}
             >
               Perbarui GPS

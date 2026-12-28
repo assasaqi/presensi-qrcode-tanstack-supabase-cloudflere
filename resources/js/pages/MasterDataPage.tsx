@@ -8,10 +8,10 @@ import {
   DownloadSimple,
   Eye,
   EyeSlash,
-  FilePdf,
   LockKey,
   PencilSimple,
   Plus,
+  Printer,
   Prohibit,
   Trash,
   UploadSimple,
@@ -861,12 +861,12 @@ export default function MasterDataPage() {
                 className="btn btn-sm"
                 disabled={cardEntities.length === 0}
                 onClick={() => setPrintPreviewOpen(true)}
-                aria-label="Pratinjau PDF Kartu QR"
-                title="Pratinjau PDF Kartu QR"
+                aria-label="Cetak Kartu QR"
+                title="Cetak"
               >
                 <md-ripple />
-                <FilePdf size={16} className="icon-red" aria-hidden="true" />
-                <span>Pratinjau PDF</span>
+                <Printer size={16} className="icon-indigo" aria-hidden="true" />
+                <span>Cetak</span>
               </button>
             </div>
           )}
@@ -1560,7 +1560,7 @@ export default function MasterDataPage() {
 
         {printPreviewOpen && (
           <>
-            <style>{`@page { size: A4 portrait; margin: 0; }`}</style>
+            <style>{`@page { size: A4 portrait; margin: 12mm 15mm; @top-left { content: ""; } @top-center { content: ""; } @top-right { content: ""; } @bottom-left { content: ""; } @bottom-center { content: ""; } @bottom-right { content: ""; } }`}</style>
             <div className="print-only-qr-cards" aria-hidden="true">
               {cardEntities.map((card) => (
                 <div key={`print-pair-${effectiveCardTarget}-${card.id}`} className="print-qr-card-pair">
@@ -2091,22 +2091,6 @@ export default function MasterDataPage() {
       >
         <form onSubmit={submitClass}>
           <div className="form-stack">
-            <div className="field">
-              <label htmlFor="cl-year">Tahun Ajaran</label>
-              <select
-                id="cl-year"
-                className="control-input"
-                value={classForm.data.academic_year_id}
-                onChange={(e) => classForm.setData('academic_year_id', e.target.value)}
-                required
-              >
-                {academicYears.map((y) => (
-                  <option key={y.id} value={String(y.id)}>
-                    {y.name} ({y.semester})
-                  </option>
-                ))}
-              </select>
-            </div>
             <div className="grid-2">
               <div className="field">
                 <label htmlFor="cl-name">Nama Kelas</label>
@@ -2119,6 +2103,7 @@ export default function MasterDataPage() {
                   onChange={(e) => classForm.setData('name', e.target.value)}
                   required
                 />
+                {classForm.errors.name && <div className="error-msg">{classForm.errors.name}</div>}
               </div>
               <div className="field">
                 <label htmlFor="cl-level">Tingkat</label>
@@ -2155,7 +2140,13 @@ export default function MasterDataPage() {
                     </option>
                   ))}
               </select>
+              {classForm.errors.homeroom_teacher_id && (
+                <div className="error-msg">{classForm.errors.homeroom_teacher_id}</div>
+              )}
             </div>
+            {classForm.errors.academic_year_id && (
+              <div className="error-msg">{classForm.errors.academic_year_id}</div>
+            )}
           </div>
           <div className="dialog-footer dialog-footer-inline">
             <button type="button" className="btn" onClick={() => setClassModalOpen(false)}>Batal</button>

@@ -297,6 +297,21 @@ create index if not exists idx_teacher_picket_year on public.teacher_picket_sche
 create index if not exists idx_teacher_picket_day on public.teacher_picket_schedules (day_of_week, teacher_id);
 
 -- ---------------------------------------------------------------------
+-- Mata pelajaran (kurikulum, kelompok, jurusan, JJM)
+-- ---------------------------------------------------------------------
+create table if not exists public.subjects (
+  id bigserial primary key,
+  curriculum varchar(80) not null default 'Kurikulum Merdeka',
+  name varchar(120) not null,
+  group_name varchar(60) not null default 'Umum',
+  major varchar(60) not null default 'UMUM',
+  jjm smallint not null default 2,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_subjects_curriculum on public.subjects (curriculum, id);
+
+-- ---------------------------------------------------------------------
 -- Sesi login (token di-hash SHA-256 sebelum disimpan)
 -- ---------------------------------------------------------------------
 create table if not exists public.sessions (
@@ -320,7 +335,7 @@ begin
   foreach t in array array[
     'school_settings', 'academic_years', 'teachers', 'users', 'classes',
     'students', 'attendance_rules', 'holidays', 'calendar_events',
-    'attendances', 'teaching_schedules', 'teacher_picket_schedules'
+    'attendances', 'teaching_schedules', 'teacher_picket_schedules', 'subjects'
   ]
   loop
     execute format('drop trigger if exists trg_%1$s_updated_at on public.%1$I', t);

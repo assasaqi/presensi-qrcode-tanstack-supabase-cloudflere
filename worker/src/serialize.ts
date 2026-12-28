@@ -10,6 +10,7 @@ import type {
   HolidayRow,
   SchoolSettingRow,
   StudentRow,
+  SubjectRow,
   TeacherPicketScheduleRow,
   TeacherRow,
   UserRow,
@@ -164,6 +165,17 @@ export function serializePicketSchedule(
     jamMasuk: row.jam_masuk ?? null,
     jamPulang: row.jam_pulang ?? null,
     kegiatan: row.kegiatan ?? null,
+  };
+}
+
+export function serializeSubject(row: SubjectRow) {
+  return {
+    id: Number(row.id),
+    curriculum: row.curriculum || 'Kurikulum Merdeka',
+    name: row.name,
+    groupName: row.group_name || 'Umum',
+    major: row.major || 'UMUM',
+    jjm: Number(row.jjm) || 0,
   };
 }
 

@@ -1,4 +1,4 @@
-import { FilePdf } from '@phosphor-icons/react';
+import { Printer } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
 import { MonthPickerInput } from '../components/DatePickerInput';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
@@ -52,6 +52,24 @@ const STATUS_LABELS: Record<AttendanceStatus, string> = {
   alpa: 'Alpa',
 };
 
+function summarizeRecords(records: AttendanceRecord[]) {
+  const counts: Record<AttendanceStatus, number> = {
+    hadir: 0,
+    terlambat: 0,
+    sakit: 0,
+    izin: 0,
+    dinas: 0,
+    alpa: 0,
+  };
+  for (const rec of records) {
+    if (rec.status in counts) counts[rec.status]++;
+  }
+  const total = STATUS_ORDER.reduce((sum, key) => sum + counts[key], 0);
+  const present = counts.hadir + counts.terlambat + counts.dinas;
+  const pctValue = total > 0 ? Math.round((present / total) * 1000) / 10 : 0;
+  return { ...counts, total, pct: `${pctValue}%` };
+}
+
 function summarizeEntity(
   entityId: number,
   days: Array<{ dateStr: string }>,
@@ -75,24 +93,6 @@ function summarizeEntity(
   const present = counts.hadir + counts.terlambat + counts.dinas;
   const pct = total > 0 ? `${((present / total) * 100).toFixed(1)}%` : '0%';
   return { ...counts, total, pct };
-}
-
-function summarizeRecords(records: AttendanceRecord[]) {
-  const counts: Record<AttendanceStatus, number> = {
-    hadir: 0,
-    terlambat: 0,
-    sakit: 0,
-    izin: 0,
-    dinas: 0,
-    alpa: 0,
-  };
-  for (const rec of records) {
-    if (rec.status in counts) counts[rec.status]++;
-  }
-  const total = STATUS_ORDER.reduce((sum, key) => sum + counts[key], 0);
-  const present = counts.hadir + counts.terlambat + counts.dinas;
-  const pctValue = total > 0 ? Math.round((present / total) * 1000) / 10 : 0;
-  return { ...counts, total, pct: `${pctValue}%` };
 }
 
 export default function MonthlyReportPage() {
@@ -120,7 +120,7 @@ export default function MonthlyReportPage() {
   const [monthlySort, setMonthlySort] = useState<
     SortState<'name' | 'nisn' | 'group' | 'hadir' | 'terlambat' | 'sakit' | 'izin' | 'dinas' | 'alpa' | 'pct'>
   >(null);
-  const [printTarget, setPrintTarget] = useState<{ type: AttendableType; id: number } | null>(null);
+  const [printMode, setPrintMode] = useState<'matrix' | 'summary' | null>(null);
 
   useEffect(() => {
     if (!filters) return;
@@ -129,15 +129,15 @@ export default function MonthlyReportPage() {
   }, [filters]);
 
   useEffect(() => {
-    if (!printTarget) return;
-    const handleAfterPrint = () => setPrintTarget(null);
+    if (!printMode) return;
+    const handleAfterPrint = () => setPrintMode(null);
     window.addEventListener('afterprint', handleAfterPrint);
     const timer = window.setTimeout(() => window.print(), 60);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('afterprint', handleAfterPrint);
     };
-  }, [printTarget]);
+  }, [printMode]);
 
   const navigateMonthly = (overrides: Partial<{ month: string; target: AttendableType; classId: string }>) => {
     const nextMonth = overrides.month ?? selectedMonth;
@@ -241,12 +241,32 @@ export default function MonthlyReportPage() {
     });
   }, [filteredEntities, daysInMonth, attMap, isTeacher, classMap, monthlySort]);
 
-  const openPrintPreview = (type: AttendableType, entity?: { id: number } | null) => {
-    setPrintTarget({ type, id: entity?.id ?? 0 });
-  };
+  const summaryTotals = useMemo(() => {
+    const totals = {
+      hadir: 0,
+      terlambat: 0,
+      sakit: 0,
+      izin: 0,
+      dinas: 0,
+      alpa: 0,
+      total: 0,
+    };
+    for (const row of sortedMonthlyRows) {
+      totals.hadir += row.summary.hadir;
+      totals.terlambat += row.summary.terlambat;
+      totals.sakit += row.summary.sakit;
+      totals.izin += row.summary.izin;
+      totals.dinas += row.summary.dinas;
+      totals.alpa += row.summary.alpa;
+      totals.total += row.summary.total;
+    }
+    const present = totals.hadir + totals.terlambat + totals.dinas;
+    const pct = totals.total > 0 ? `${((present / totals.total) * 100).toFixed(1)}%` : '0%';
+    return { ...totals, pct };
+  }, [sortedMonthlyRows]);
 
   const printTeacherPages = useMemo(() => {
-    if (!printTarget || printTarget.type !== 'teacher') return [];
+    if (printMode !== 'summary' || !isTeacher) return [];
     const recordsByTeacher = new Map<number, AttendanceRecord[]>();
     for (const rec of attendances) {
       if (rec.attendableType !== 'teacher') continue;
@@ -254,7 +274,8 @@ export default function MonthlyReportPage() {
       list.push(rec);
       recordsByTeacher.set(rec.attendableId, list);
     }
-    return (filteredEntities as Teacher[]).map((teacher) => {
+    return sortedMonthlyRows.map(({ entity }) => {
+      const teacher = entity as Teacher;
       const records = (recordsByTeacher.get(teacher.id) ?? [])
         .slice()
         .sort((a, b) => a.date.localeCompare(b.date));
@@ -262,10 +283,10 @@ export default function MonthlyReportPage() {
         teacher,
         records,
         summary: summarizeRecords(records),
-        subtitle: `Bulan: ${formatDisplayMonth(selectedMonth)} • ${teacher.name}${teacher.nip ? ` (PegID ${teacher.nip})` : ''}`,
+        subtitle: `Bulan: ${formatDisplayMonth(selectedMonth)} · ${teacher.name}${teacher.nip ? ` (PegID ${teacher.nip})` : ''}`,
       };
     });
-  }, [printTarget, filteredEntities, attendances, selectedMonth]);
+  }, [printMode, isTeacher, sortedMonthlyRows, attendances, selectedMonth]);
 
   const selectedClassLabel =
     selectedClassId === 'all'
@@ -273,47 +294,111 @@ export default function MonthlyReportPage() {
       : classMap.get(Number(selectedClassId))?.name ?? 'Semua Kelas';
 
   const printSubtitle = useMemo(() => {
-    if (!printTarget) return '';
     const period = `Bulan: ${formatDisplayMonth(selectedMonth)}`;
-    if (printTarget.type === 'teacher') {
-      return `${period} • Semua Guru • ${filteredEntities.length} guru`;
+    if (isTeacher) {
+      return `${period} · Semua Guru · ${filteredEntities.length} guru`;
     }
-    return `${period} • ${selectedClassLabel} • ${filteredEntities.length} siswa`;
-  }, [printTarget, selectedMonth, selectedClassLabel, filteredEntities.length]);
+    return `${period} · ${selectedClassLabel} · ${filteredEntities.length} siswa`;
+  }, [isTeacher, selectedMonth, selectedClassLabel, filteredEntities.length]);
 
   const canPreview = filteredEntities.length > 0;
-
-  const matrixPdfUrl = useMemo(() => {
-    if (!canPreview) return null;
-    const params = new URLSearchParams({
-      format: 'pdf',
-      target: effectiveTarget,
-      month: selectedMonth,
-    });
-    if (!isTeacher) {
-      params.set('class_id', selectedClassId);
-    }
-    const q = searchQuery.trim();
-    if (q) params.set('q', q);
-    return `/reports/monthly/export?${params.toString()}`;
-  }, [canPreview, effectiveTarget, selectedMonth, isTeacher, selectedClassId, searchQuery]);
-
-  const openPdfPreview = () => {
-    if (filteredEntities.length > 0) {
-      openPrintPreview(effectiveTarget, filteredEntities[0]);
-    }
-  };
 
   return (
     <>
       <Head title="Rekap Bulanan" />
 
-      <div className={`report-page monthly-report-page${printTarget ? ' print-preview-active' : ''}`}>
-        {printTarget && (printTarget.type === 'teacher' ? printTeacherPages.length > 0 : filteredEntities.length > 0) && (
+      <div className={`report-page monthly-report-page${printMode ? ' print-preview-active' : ''}`}>
+        {printMode && canPreview && (
           <>
-            <style>{`@page { size: A4 ${printTarget.type === 'student' ? 'landscape' : 'portrait'}; margin: 0; }`}</style>
+            <style>{`@page { size: A4 ${printMode === 'matrix' ? 'landscape; margin: 15mm 12mm' : 'portrait; margin: 20mm'}; @top-left { content: ""; } @top-center { content: ""; } @top-right { content: ""; } @bottom-left { content: ""; } @bottom-center { content: ""; } @bottom-right { content: ""; } }`}</style>
 
-            {printTarget.type === 'teacher' &&
+            {printMode === 'matrix' && (
+              <div className="print-only-monthly-report">
+                <PrintReportHeader
+                  schoolSetting={schoolSetting}
+                  title={isTeacher ? 'Matriks Kehadiran Bulanan Guru' : 'Matriks Kehadiran Bulanan Siswa'}
+                  subtitle={printSubtitle}
+                />
+                <table className="report-print-table report-print-matrix">
+                  <colgroup>
+                    <col style={{ width: '3.5%' }} />
+                    <col style={{ width: isTeacher ? '13.3%' : '14.5%' }} />
+                    <col style={{ width: isTeacher ? '7.5%' : '8.5%' }} />
+                    {daysInMonth.map((d) => (
+                      <col key={d.day} style={{ width: '1.9%' }} />
+                    ))}
+                    <col style={{ width: '2.2%' }} />
+                    <col style={{ width: '2.2%' }} />
+                    <col style={{ width: '2.2%' }} />
+                    <col style={{ width: '2.2%' }} />
+                    {isTeacher && <col style={{ width: '2.2%' }} />}
+                    <col style={{ width: '2.2%' }} />
+                    <col style={{ width: '3.6%' }} />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th scope="col">No</th>
+                      <th scope="col" className="left">Nama</th>
+                      <th scope="col">{isTeacher ? 'PegID' : 'NISN'}</th>
+                      {daysInMonth.map((d) => (
+                        <th
+                          key={d.day}
+                          scope="col"
+                          className={d.isOffDay ? 'matrix-head-off' : undefined}
+                        >
+                          {d.day}
+                        </th>
+                      ))}
+                      <th scope="col">H</th>
+                      <th scope="col">T</th>
+                      <th scope="col">S</th>
+                      <th scope="col">I</th>
+                      {isTeacher && <th scope="col">D</th>}
+                      <th scope="col">A</th>
+                      <th scope="col">%</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedMonthlyRows.map(({ entity, summary }, idx) => {
+                      const identifier = isTeacher
+                        ? (entity as Teacher).nip || '-'
+                        : (entity as Student).nisn || '-';
+                      return (
+                        <tr key={entity.id}>
+                          <td className="center">{idx + 1}</td>
+                          <td className="left">{entity.name}</td>
+                          <td className="center">{identifier}</td>
+                          {daysInMonth.map((d) => {
+                            const rec = attMap.get(`${entity.id}:${d.dateStr}`);
+                            const code = rec ? MATRIX_CODES[rec.status] : d.isOffDay ? 'L' : '-';
+                            return (
+                              <td key={d.dateStr} className={`code-${code}`}>
+                                {code}
+                              </td>
+                            );
+                          })}
+                          <td>{summary.hadir}</td>
+                          <td>{summary.terlambat}</td>
+                          <td>{summary.sakit}</td>
+                          <td>{summary.izin}</td>
+                          {isTeacher && <td>{summary.dinas}</td>}
+                          <td>{summary.alpa}</td>
+                          <td>{summary.pct}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <div className="print-summary-note">
+                  H = Hadir · T = Terlambat · S = Sakit · I = Izin{isTeacher ? ' · D = Dinas Luar' : ''} · A = Alpa · L = Libur
+                  {' · '}
+                  {filteredEntities.length} {isTeacher ? 'guru' : `siswa (${selectedClassLabel})`}
+                </div>
+                <PrintReportFooter schoolSetting={schoolSetting} signedDateIso={today} />
+              </div>
+            )}
+
+            {printMode === 'summary' && isTeacher &&
               printTeacherPages.map((page) => (
                 <div className="print-only-monthly-report print-teacher-page" key={page.teacher.id}>
                   <PrintReportHeader
@@ -324,12 +409,12 @@ export default function MonthlyReportPage() {
                   <table className="report-print-table">
                     <thead>
                       <tr>
-                        <th scope="col">No</th>
-                        <th scope="col">Tanggal</th>
-                        <th scope="col">Masuk</th>
-                        <th scope="col">Pulang</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Keterangan</th>
+                        <th scope="col" style={{ inlineSize: '6%' }}>No</th>
+                        <th scope="col" style={{ inlineSize: '18%' }}>Tanggal</th>
+                        <th scope="col" style={{ inlineSize: '12%' }}>Masuk</th>
+                        <th scope="col" style={{ inlineSize: '12%' }}>Pulang</th>
+                        <th scope="col" style={{ inlineSize: '16%' }}>Status</th>
+                        <th scope="col" className="left" style={{ inlineSize: '36%' }}>Keterangan</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -347,7 +432,7 @@ export default function MonthlyReportPage() {
                             <td className="center">{rec.checkIn || '-'}</td>
                             <td className="center">{rec.checkOut || '-'}</td>
                             <td>{STATUS_LABELS[rec.status]}</td>
-                            <td>{rec.notes || '-'}</td>
+                            <td className="left">{rec.notes || '-'}</td>
                           </tr>
                         ))
                       )}
@@ -360,83 +445,58 @@ export default function MonthlyReportPage() {
                 </div>
               ))}
 
-            {printTarget.type === 'student' && (
+            {printMode === 'summary' && !isTeacher && (
               <div className="print-only-monthly-report">
                 <PrintReportHeader
                   schoolSetting={schoolSetting}
                   title="Rekap Kehadiran Bulanan Siswa"
                   subtitle={printSubtitle}
                 />
-                <table className="report-print-table report-print-matrix">
-                  <colgroup>
-                    <col style={{ width: '3.5%' }} />
-                    <col style={{ width: '14.5%' }} />
-                    <col style={{ width: '8.5%' }} />
-                    {daysInMonth.map((d) => (
-                      <col key={d.day} style={{ width: '1.9%' }} />
-                    ))}
-                    <col style={{ width: '2.2%' }} />
-                    <col style={{ width: '2.2%' }} />
-                    <col style={{ width: '2.2%' }} />
-                    <col style={{ width: '2.2%' }} />
-                    <col style={{ width: '2.2%' }} />
-                    <col style={{ width: '3.6%' }} />
-                  </colgroup>
+                <table className="report-print-table">
                   <thead>
                     <tr>
                       <th scope="col">No</th>
                       <th scope="col" className="left">Nama</th>
                       <th scope="col">NISN</th>
-                      {daysInMonth.map((d) => (
-                        <th
-                          key={d.day}
-                          scope="col"
-                          className={d.isOffDay ? 'matrix-head-off' : undefined}
-                        >
-                          {d.day}
-                        </th>
-                      ))}
-                      <th scope="col">H</th>
-                      <th scope="col">T</th>
-                      <th scope="col">S</th>
-                      <th scope="col">I</th>
-                      <th scope="col">A</th>
+                      <th scope="col" className="left">Kelas</th>
+                      <th scope="col">Hadir</th>
+                      <th scope="col">Terlambat</th>
+                      <th scope="col">Sakit</th>
+                      <th scope="col">Izin</th>
+                      <th scope="col">Alpa</th>
                       <th scope="col">%</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredEntities.map((entity, idx) => {
-                      const student = entity as Student;
-                      const summary = summarizeEntity(entity.id, daysInMonth, attMap);
-                      return (
-                        <tr key={entity.id}>
-                          <td className="center">{idx + 1}</td>
-                          <td className="left">{student.name}</td>
-                          <td className="center">{student.nisn || '-'}</td>
-                          {daysInMonth.map((d) => {
-                            const rec = attMap.get(`${entity.id}:${d.dateStr}`);
-                            const code = rec ? MATRIX_CODES[rec.status] : d.isOffDay ? 'L' : '-';
-                            return (
-                              <td key={d.dateStr} className={`code-${code}`}>
-                                {code}
-                              </td>
-                            );
-                          })}
-                          <td>{summary.hadir}</td>
-                          <td>{summary.terlambat}</td>
-                          <td>{summary.sakit}</td>
-                          <td>{summary.izin}</td>
-                          <td>{summary.alpa}</td>
-                          <td>{summary.pct}</td>
-                        </tr>
-                      );
-                    })}
+                    {sortedMonthlyRows.map(({ entity, summary, group }, idx) => (
+                      <tr key={entity.id}>
+                        <td className="center">{idx + 1}</td>
+                        <td className="left">{entity.name}</td>
+                        <td className="center">{(entity as Student).nisn || '-'}</td>
+                        <td className="left">{group}</td>
+                        <td>{summary.hadir}</td>
+                        <td>{summary.terlambat}</td>
+                        <td>{summary.sakit}</td>
+                        <td>{summary.izin}</td>
+                        <td>{summary.alpa}</td>
+                        <td>{summary.pct}</td>
+                      </tr>
+                    ))}
                   </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={4} className="left">Total</td>
+                      <td>{summaryTotals.hadir}</td>
+                      <td>{summaryTotals.terlambat}</td>
+                      <td>{summaryTotals.sakit}</td>
+                      <td>{summaryTotals.izin}</td>
+                      <td>{summaryTotals.alpa}</td>
+                      <td>{summaryTotals.pct}</td>
+                    </tr>
+                  </tfoot>
                 </table>
                 <div className="print-summary-note">
-                  H = Hadir · T = Terlambat · S = Sakit · I = Izin · A = Alpa · L = Libur
-                  {' · '}
-                  {filteredEntities.length} siswa ({selectedClassLabel})
+                  Total {filteredEntities.length} siswa ({selectedClassLabel}) · Kehadiran: {summaryTotals.pct}
                 </div>
                 <PrintReportFooter schoolSetting={schoolSetting} signedDateIso={today} />
               </div>
@@ -449,46 +509,41 @@ export default function MonthlyReportPage() {
           </div>
 
           <div className="page-actions panel-table-actions no-print">
-            {matrixPdfUrl ? (
-              <a
-                href={matrixPdfUrl}
-                className="btn btn-tonal btn-sm"
-                aria-label={`Unduh PDF matriks ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`}
-                title={`Unduh PDF matriks ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`}
-              >
-                <md-ripple />
-                <FilePdf size={16} className="icon-red" aria-hidden="true" />
-                <span>Matriks PDF</span>
-              </a>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-tonal btn-sm"
-                disabled
-                aria-label={isTeacher ? 'Unduh PDF matriks guru' : 'Unduh PDF matriks siswa'}
-                title={isTeacher ? 'Belum ada data guru' : 'Belum ada data siswa'}
-              >
-                <FilePdf size={16} className="icon-red" aria-hidden="true" />
-                <span>Matriks PDF</span>
-              </button>
-            )}
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-tonal btn-sm"
               disabled={!canPreview}
-              onClick={openPdfPreview}
-              aria-label={`Pratinjau PDF daftar ${isTeacher ? 'guru' : 'siswa'}`}
+              onClick={() => setPrintMode('matrix')}
+              aria-label={`Cetak matriks bulanan ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`}
               title={
                 canPreview
-                  ? `Pratinjau PDF ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`
+                  ? 'Cetak Matriks'
                   : isTeacher
                     ? 'Belum ada data guru'
                     : 'Belum ada data siswa'
               }
             >
               <md-ripple />
-              <FilePdf size={16} className="icon-red" aria-hidden="true" />
-              <span>PDF</span>
+              <Printer size={16} className="icon-indigo" aria-hidden="true" />
+              <span>Cetak Matriks</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!canPreview}
+              onClick={() => setPrintMode('summary')}
+              aria-label={`Cetak rekap bulanan ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`}
+              title={
+                canPreview
+                  ? 'Cetak'
+                  : isTeacher
+                    ? 'Belum ada data guru'
+                    : 'Belum ada data siswa'
+              }
+            >
+              <md-ripple />
+              <Printer size={16} className="icon-indigo" aria-hidden="true" />
+              <span>Cetak</span>
             </button>
           </div>
         </div>

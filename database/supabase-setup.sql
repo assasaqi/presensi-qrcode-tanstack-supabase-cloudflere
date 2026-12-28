@@ -13,7 +13,7 @@ begin
     'school_settings', 'academic_years', 'teachers', 'users', 'classes',
     'students', 'attendance_rules', 'holidays', 'calendar_events',
     'attendances', 'attendance_logs', 'teaching_schedules',
-    'teacher_picket_schedules', 'sessions'
+    'teacher_picket_schedules', 'subjects', 'sessions'
   ]
   loop
     execute format('alter table public.%1$I enable row level security', t);
@@ -96,4 +96,56 @@ from (
 ) as v(start_date, end_date, name, description, is_national)
 where not exists (
   select 1 from public.holidays h where h.date = v.start_date::date
+);
+
+-- 6. Seed mata pelajaran default Kurikulum Merdeka (idempotent)
+insert into public.subjects (curriculum, name, group_name, major, jjm)
+select v.curriculum, v.name, v.group_name, v.major, v.jjm
+from (
+  values
+    ('Kurikulum Merdeka', 'Al-Qur''an Hadis', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Akidah Akhlak', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Fiqih', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Sejarah Kebudayaan Islam (SKI)', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Bahasa Arab', 'Umum', 'UMUM', 3::smallint),
+    ('Kurikulum Merdeka', 'Matematika', 'Umum', 'UMUM', 4::smallint),
+    ('Kurikulum Merdeka', 'Bahasa Indonesia', 'Umum', 'UMUM', 5::smallint),
+    ('Kurikulum Merdeka', 'Bahasa Inggris', 'Umum', 'UMUM', 3::smallint),
+    ('Kurikulum Merdeka', 'IPA', 'Umum', 'UMUM', 4::smallint),
+    ('Kurikulum Merdeka', 'IPS', 'Umum', 'UMUM', 3::smallint),
+    ('Kurikulum Merdeka', 'Pendidikan Pancasila', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'PJOK', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Informatika', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Seni Budaya', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Prakarya', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Bimbingan dan Konseling (BK)', 'Umum', 'UMUM', 2::smallint)
+) as v(curriculum, name, group_name, major, jjm)
+where not exists (select 1 from public.subjects where curriculum = v.curriculum);
+
+-- 7. Seed mata pelajaran Kurikulum Berbasis Cinta (KBC) MTs - KMA 1503 Tahun 2025 (idempotent)
+insert into public.subjects (curriculum, name, group_name, major, jjm)
+select v.curriculum, v.name, v.group_name, v.major, v.jjm
+from (
+  values
+    ('Kurikulum Berbasis Cinta (KBC)', 'Al-Qur''an Hadis', 'Agama', 'UMUM', 2::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Akidah Akhlak', 'Agama', 'UMUM', 2::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Fiqih', 'Agama', 'UMUM', 2::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Sejarah Kebudayaan Islam (SKI)', 'Agama', 'UMUM', 2::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Bahasa Arab', 'Agama', 'UMUM', 3::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Pendidikan Pancasila', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Bahasa Indonesia', 'Umum', 'UMUM', 5::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Matematika', 'Umum', 'UMUM', 4::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Ilmu Pengetahuan Alam (IPA)', 'Umum', 'UMUM', 4::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Ilmu Pengetahuan Sosial (IPS)', 'Umum', 'UMUM', 3::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Bahasa Inggris', 'Umum', 'UMUM', 3::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK)', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Informatika', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Seni Budaya', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Prakarya', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Koding dan Kecerdasan Artifisial', 'Pilihan', 'UMUM', 2::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Muatan Lokal', 'Muatan Lokal', 'UMUM', 2::smallint),
+    ('Kurikulum Berbasis Cinta (KBC)', 'Bimbingan dan Konseling (BK)', 'Layanan', 'UMUM', 2::smallint)
+) as v(curriculum, name, group_name, major, jjm)
+where not exists (
+  select 1 from public.subjects s where s.curriculum = v.curriculum and s.name = v.name
 );

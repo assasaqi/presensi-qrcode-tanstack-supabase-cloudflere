@@ -304,8 +304,7 @@ export default function PicketSchedulePage() {
 
   return (
     <>
-      <Head title="Jadwal Piket Guru" />
-      <style>{`@page { size: A4 portrait; margin: 0; }`}</style>
+      <Head title="Jadwal Piket" />
 
       <div className="report-page">
         <PrintReportHeader

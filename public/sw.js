@@ -15,6 +15,7 @@ const BYPASS_PREFIXES = [
   '/import-template/',
   '/guru/export',
   '/reports/',
+  '/teaching-schedules/recap/export',
   '/cards/export-pdf',
   '/login',
   '/logout',

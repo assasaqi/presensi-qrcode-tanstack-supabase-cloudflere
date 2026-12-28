@@ -8,6 +8,7 @@ import {
   monthlyExportAction,
   cardsPdfAction,
   schoolLogoAction,
+  teachingScheduleRecapExportAction,
 } from './actions/exports';
 import {
   generateAbsentAction,
@@ -36,6 +37,7 @@ import {
   destroyHolidayAction,
   destroyRuleAction,
   destroyStudentAction,
+  destroySubjectAction,
   destroyTeacherAction,
   regenerateStudentQrAction,
   regenerateTeacherQrAction,
@@ -47,6 +49,7 @@ import {
   storeHolidayAction,
   storeRuleAction,
   storeStudentAction,
+  storeSubjectAction,
   storeTeacherAction,
   storeUserAction,
   toggleStudentActiveAction,
@@ -57,6 +60,7 @@ import {
   updateHolidayAction,
   updateSchoolSettingAction,
   updateStudentAction,
+  updateSubjectAction,
   updateTeacherAction,
   updateUserAction,
   uploadSchoolLogoAction,
@@ -69,7 +73,9 @@ import {
   updatePicketScheduleAction,
 } from './actions/picket';
 import {
+  clearSchedulesAction,
   destroyScheduleAction,
+  generateSchedulesAction,
   storeScheduleAction,
   updateScheduleAction,
 } from './actions/schedules';
@@ -447,6 +453,7 @@ app.all('/api/*', (c) => {
 app.get('/guru/export', (c) => guruExportAction(c.get('ctx')));
 app.get('/reports/export', (c) => dailyExportAction(c.get('ctx')));
 app.get('/reports/monthly/export', (c) => monthlyExportAction(c.get('ctx')));
+app.get('/teaching-schedules/recap/export', (c) => teachingScheduleRecapExportAction(c.get('ctx')));
 app.get('/cards/export-pdf', (c) => cardsPdfAction(c.get('ctx')));
 app.get('/import-template/:type', (c) => importTemplateAction(c.get('ctx'), importTypeParam(c)));
 
@@ -470,6 +477,7 @@ app.get('/teaching-schedules', (c) => handlePage(c));
 app.get('/teaching-schedules/recap', (c) => handlePage(c));
 app.get('/settings/school', (c) => handlePage(c));
 app.get('/settings/operational', (c) => handlePage(c));
+app.get('/settings/subjects', (c) => handlePage(c));
 app.get('/settings/users', (c) => handlePage(c));
 app.get('/settings/security', (c) => handlePage(c));
 app.get('/academic-years', (c) => handlePage(c));
@@ -625,6 +633,18 @@ app.post('/teaching-schedules', async (c) => {
   const ctx = c.get('ctx');
   await guard(ctx, ['admin'], true);
   return storeScheduleAction(ctx);
+});
+
+app.post('/teaching-schedules/generate', async (c) => {
+  const ctx = c.get('ctx');
+  await guard(ctx, ['admin'], true);
+  return generateSchedulesAction(ctx);
+});
+
+app.post('/teaching-schedules/clear', async (c) => {
+  const ctx = c.get('ctx');
+  await guard(ctx, ['admin'], true);
+  return clearSchedulesAction(ctx);
 });
 
 app.post('/teaching-schedules/carry-over', async (c) => {
@@ -789,6 +809,24 @@ app.delete('/calendar-events/:id', async (c) => {
   const ctx = c.get('ctx');
   await guard(ctx, ['admin'], true);
   return destroyCalendarEventAction(ctx, idParam(c, 'id', 'Agenda kalender tidak ditemukan.'));
+});
+
+app.post('/subjects', async (c) => {
+  const ctx = c.get('ctx');
+  await guard(ctx, ['admin']);
+  return storeSubjectAction(ctx);
+});
+
+app.put('/subjects/:id', async (c) => {
+  const ctx = c.get('ctx');
+  await guard(ctx, ['admin']);
+  return updateSubjectAction(ctx, idParam(c, 'id', 'Mata pelajaran tidak ditemukan.'));
+});
+
+app.delete('/subjects/:id', async (c) => {
+  const ctx = c.get('ctx');
+  await guard(ctx, ['admin']);
+  return destroySubjectAction(ctx, idParam(c, 'id', 'Mata pelajaran tidak ditemukan.'));
 });
 
 // =====================================================================

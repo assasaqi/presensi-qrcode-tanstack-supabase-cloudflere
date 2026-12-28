@@ -1,9 +1,9 @@
 import { normalizeClass, parseJamSlots } from '../actions/schedules';
 import { activeAcademicYearRow, type Ctx } from '../context';
 import { selectAll } from '../db';
-import { serializeAcademicYear, serializeRule, teacherPositionLabel } from '../serialize';
+import { serializeAcademicYear, serializeRule, serializeSubject, teacherPositionLabel } from '../serialize';
 import { DAY_LABELS } from '../time';
-import type { AttendanceRuleRow, TeacherRow, TeachingScheduleRow } from '../types';
+import type { AttendanceRuleRow, SubjectRow, TeacherRow, TeachingScheduleRow } from '../types';
 import { baseProps, compareClassOrder, loadAcademicYears, sortClasses } from './shared';
 
 interface ScheduleWithTeacher extends TeachingScheduleRow {
@@ -60,9 +60,12 @@ export async function renderTeachingSchedules(ctx: Ctx): Promise<Record<string, 
 
   let classQuery = ctx.db.from('classes').select('name, level, id').order('name').order('id');
   if (activeYear) classQuery = classQuery.eq('academic_year_id', activeYear.id);
-  const [{ data: classRows }, { data: rulesData }] = await Promise.all([
+  const [{ data: classRows }, { data: rulesData }, subjects] = await Promise.all([
     classQuery,
     ctx.db.from('attendance_rules').select('*').order('target_type').order('day_of_week').order('id'),
+    selectAll<SubjectRow>(() => ctx.db.from('subjects').select('*').order('curriculum').order('id') as never).catch(
+      () => [] as SubjectRow[],
+    ),
   ]);
   const sortedClassRows = sortClasses((classRows ?? []) as { name: string; level?: string; id: number }[]);
   const seen = new Set<string>();
@@ -88,10 +91,58 @@ export async function renderTeachingSchedules(ctx: Ctx): Promise<Record<string, 
     })),
     classes,
     attendanceRules: ((rulesData ?? []) as AttendanceRuleRow[]).map(serializeRule),
+    subjects: subjects.map(serializeSubject),
   };
 }
 
-export async function renderTeachingScheduleRecap(ctx: Ctx): Promise<Record<string, unknown>> {
+export function formatSlotNumbersLabel(slots: number[]): string {
+  const sorted = Array.from(new Set(slots.filter((n) => Number.isFinite(n) && n > 0))).sort((a, b) => a - b);
+  if (sorted.length === 0) return '';
+  const ranges: string[] = [];
+  let start = sorted[0];
+  let end = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === end + 1) {
+      end = sorted[i];
+    } else {
+      ranges.push(start === end ? String(start) : `${start}–${end}`);
+      start = sorted[i];
+      end = sorted[i];
+    }
+  }
+  ranges.push(start === end ? String(start) : `${start}–${end}`);
+  return `Jam ke-${ranges.join(', ')}`;
+}
+
+export interface RecapSubjectEntry {
+  mapel: string;
+  hours: number;
+  days: string[];
+  scheduleSlots: string[];
+}
+
+export interface RecapClassEntry {
+  name: string;
+  totalHours: number;
+  subjects: RecapSubjectEntry[];
+}
+
+export interface RecapTeacherEntry {
+  teacherId: number;
+  teacherName: string;
+  teacherNip: string | null;
+  teacherPosition: string;
+  teacherActive: boolean;
+  classes: RecapClassEntry[];
+  totalHours: number;
+  classCount: number;
+  subjectCount: number;
+}
+
+export async function buildTeachingScheduleRecapData(ctx: Ctx): Promise<{
+  activeYear: Awaited<ReturnType<typeof activeAcademicYearRow>>;
+  recap: RecapTeacherEntry[];
+}> {
   const activeYear = await activeAcademicYearRow(ctx.db);
   let classQuery = ctx.db.from('classes').select('name').order('name');
   if (activeYear) classQuery = classQuery.eq('academic_year_id', activeYear.id);
@@ -126,20 +177,21 @@ export async function renderTeachingScheduleRecap(ctx: Ctx): Promise<Record<stri
     byTeacher.set(tid, list);
   }
 
-  const recap = teachers.map((teacher) => {
+  const recap: RecapTeacherEntry[] = teachers.map((teacher) => {
     const rows = byTeacher.get(Number(teacher.id)) ?? [];
     const classesMap = new Map<
       string,
       {
         name: string;
         totalHours: number;
-        subjects: Map<string, { mapel: string; hours: number; days: string[] }>;
+        subjects: Map<string, { mapel: string; hours: number; daySlots: Map<number, Set<number>> }>;
       }
     >();
     const subjectKeys = new Set<string>();
 
     for (const row of rows) {
-      const hours = parseJamSlots(row.jam_ke).length;
+      const slots = parseJamSlots(row.jam_ke);
+      const hours = slots.length;
       const rawClass = String(row.kelas ?? '').trim();
       const className = rawClass !== '' ? rawClass : '-';
       const classKey = normalizeClass(className) || '-';
@@ -157,15 +209,20 @@ export async function renderTeachingScheduleRecap(ctx: Ctx): Promise<Record<stri
       subjectKeys.add(subjKey);
 
       if (!clsEntry.subjects.has(subjKey)) {
-        clsEntry.subjects.set(subjKey, { mapel, hours: 0, days: [] });
+        clsEntry.subjects.set(subjKey, { mapel, hours: 0, daySlots: new Map() });
       }
       const subjEntry = clsEntry.subjects.get(subjKey)!;
       clsEntry.totalHours += hours;
       subjEntry.hours += hours;
 
-      const dayLabel = DAY_LABELS[Number(row.day_of_week)];
-      if (dayLabel && !subjEntry.days.includes(dayLabel)) {
-        subjEntry.days.push(dayLabel);
+      const dayNum = Number(row.day_of_week);
+      if (DAY_LABELS[dayNum]) {
+        let slotSet = subjEntry.daySlots.get(dayNum);
+        if (!slotSet) {
+          slotSet = new Set<number>();
+          subjEntry.daySlots.set(dayNum, slotSet);
+        }
+        for (const s of slots) slotSet.add(s);
       }
     }
 
@@ -174,9 +231,26 @@ export async function renderTeachingScheduleRecap(ctx: Ctx): Promise<Record<stri
       .map((cls) => ({
         name: cls.name,
         totalHours: cls.totalHours,
-        subjects: Array.from(cls.subjects.values()).sort((a, b) =>
-          a.mapel.localeCompare(b.mapel, 'id', { numeric: true }),
-        ),
+        subjects: Array.from(cls.subjects.values())
+          .sort((a, b) => a.mapel.localeCompare(b.mapel, 'id', { numeric: true }))
+          .map((subj) => {
+            const orderedDays = Array.from(subj.daySlots.entries()).sort((a, b) => a[0] - b[0]);
+            const days = orderedDays.map(([d]) => DAY_LABELS[d]).filter(Boolean);
+            const scheduleSlots = orderedDays
+              .map(([d, set]) => {
+                const dayName = DAY_LABELS[d];
+                if (!dayName) return '';
+                const slotText = formatSlotNumbersLabel(Array.from(set));
+                return slotText ? `${dayName} (${slotText})` : dayName;
+              })
+              .filter(Boolean);
+            return {
+              mapel: subj.mapel,
+              hours: subj.hours,
+              days,
+              scheduleSlots,
+            };
+          }),
       }));
 
     const totalHours = classList.reduce((sum, c) => sum + c.totalHours, 0);
@@ -193,6 +267,11 @@ export async function renderTeachingScheduleRecap(ctx: Ctx): Promise<Record<stri
     };
   });
 
+  return { activeYear, recap };
+}
+
+export async function renderTeachingScheduleRecap(ctx: Ctx): Promise<Record<string, unknown>> {
+  const { recap } = await buildTeachingScheduleRecapData(ctx);
   const base = await baseProps(ctx);
   return {
     ...base,

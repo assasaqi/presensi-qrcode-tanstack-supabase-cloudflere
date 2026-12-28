@@ -67,7 +67,7 @@ export function SortableTh<TKey extends string = ActivitySortKey>({
     <th scope="col" className={className} style={style} aria-sort={ariaSort}>
       <button
         type="button"
-        className="sort-header-btn"
+        className="sort-header-btn no-print"
         data-active={active ? 'true' : 'false'}
         onClick={() => onToggle(sortKey)}
         title={`Urutkan berdasarkan ${label}`}
@@ -83,6 +83,7 @@ export function SortableTh<TKey extends string = ActivitySortKey>({
           <ArrowsDownUp size={12} className="sort-header-icon" aria-hidden="true" />
         )}
       </button>
+      <span className="sort-header-print-label">{label}</span>
     </th>
   );
 }

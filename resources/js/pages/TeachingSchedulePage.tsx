@@ -2,6 +2,7 @@ import {
   ChartBar,
   ClockCounterClockwise,
   Plus,
+  Sparkle,
   Trash,
   Warning,
 } from '@phosphor-icons/react';
@@ -18,7 +19,7 @@ import {
   WEEKDAY_LABELS as DAY_LABELS,
 } from '../services/operationalSlots';
 import { teacherToneStyle } from '../services/scheduleColor';
-import { AcademicYear, AttendanceRule, SharedPageProps } from '../types/attendance';
+import { AcademicYear, AttendanceRule, SharedPageProps, Subject } from '../types/attendance';
 
 interface ScheduleRow {
   id: number;
@@ -46,6 +47,7 @@ interface TeachingScheduleProps extends SharedPageProps {
   teachers: TeacherOption[];
   classes: string[];
   attendanceRules?: AttendanceRule[];
+  subjects?: Subject[];
 }
 
 interface ScheduleFormData {
@@ -98,8 +100,6 @@ const MAPEL_GROUPS: ReadonlyArray<{ label: string; options: readonly string[] }>
     ],
   },
 ];
-
-const MAPEL_SET = new Set(MAPEL_GROUPS.flatMap((group) => group.options));
 
 const JAM_KE_OPTIONS = Array.from({ length: SCHEDULE_SLOT_COUNT }, (_, idx) => `Jam ke-${idx + 1}`);
 const JAM_KE_SET = new Set(JAM_KE_OPTIONS);
@@ -160,7 +160,16 @@ function buildClassOptions(classes: string[], schedules: ScheduleRow[]): string[
 export default function TeachingSchedulePage() {
   const { props } = usePage<TeachingScheduleProps>();
   const { mutate } = useAppNavigation();
-  const { schedules, teachers, classes, attendanceRules, schoolSetting, activeAcademicYear, academicYears = [] } = props;
+  const {
+    schedules,
+    teachers,
+    classes,
+    attendanceRules,
+    subjects = [],
+    schoolSetting,
+    activeAcademicYear,
+    academicYears = [],
+  } = props;
 
   const dayOrder = useMemo(
     () => getOperationalDays(schoolSetting, schedules.map((row) => row.dayOfWeek)),
@@ -178,8 +187,63 @@ export default function TeachingSchedulePage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [carryOverOpen, setCarryOverOpen] = useState(false);
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const [generateMode, setGenerateMode] = useState<'replace' | 'fill'>('replace');
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearTarget, setClearTarget] = useState<'all' | 'class'>('all');
+  const [clearing, setClearing] = useState(false);
+  const curriculumOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of subjects) {
+      map.set(s.curriculum, (map.get(s.curriculum) ?? 0) + 1);
+    }
+    return Array.from(map.entries()).map(([name, count]) => ({ name, count }));
+  }, [subjects]);
+  const [generateCurriculum, setGenerateCurriculum] = useState<string>(() => {
+    const preferred = curriculumOptions.find((c) => c.name === 'Kurikulum Berbasis Cinta (KBC)');
+    return preferred?.name ?? curriculumOptions[0]?.name ?? '';
+  });
+  const effectiveGenerateCurriculum = curriculumOptions.some((c) => c.name === generateCurriculum)
+    ? generateCurriculum
+    : (curriculumOptions.find((c) => c.name === 'Kurikulum Berbasis Cinta (KBC)')?.name ??
+        curriculumOptions[0]?.name ??
+        '');
+  const selectedCurriculumSubjects = useMemo(
+    () =>
+      effectiveGenerateCurriculum
+        ? subjects.filter((s) => s.curriculum === effectiveGenerateCurriculum)
+        : [],
+    [subjects, effectiveGenerateCurriculum],
+  );
+  const dynamicMapelGroups = useMemo(() => {
+    if (subjects.length === 0) return MAPEL_GROUPS;
+    const targetList =
+      selectedCurriculumSubjects.length > 0 ? selectedCurriculumSubjects : subjects;
+    const groups = new Map<string, string[]>();
+    const seen = new Set<string>();
+    for (const s of targetList) {
+      const name = s.name.trim();
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      const groupName = s.groupName.trim() || 'Umum';
+      const arr = groups.get(groupName) ?? [];
+      arr.push(name);
+      groups.set(groupName, arr);
+    }
+    return Array.from(groups.entries()).map(([label, options]) => ({ label, options }));
+  }, [subjects, selectedCurriculumSubjects]);
+  const dynamicMapelSet = useMemo(
+    () => new Set(dynamicMapelGroups.flatMap((g) => g.options)),
+    [dynamicMapelGroups],
+  );
+  const [generating, setGenerating] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<ScheduleRow | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmActionState | null>(null);
+
+  const selectedCurriculumJjmTotal = useMemo(
+    () => selectedCurriculumSubjects.reduce((sum, s) => sum + (Number(s.jjm) || 0), 0),
+    [selectedCurriculumSubjects],
+  );
 
   const defaultTeacherId = useMemo(() => {
     const active = teachers.find((teacher) => teacher.isActive) ?? teachers[0];
@@ -433,6 +497,27 @@ export default function TeachingSchedulePage() {
               <ClockCounterClockwise size={18} className="icon-indigo" aria-hidden="true" />
               <span>Tarik Data</span>
             </button>
+            <button
+              type="button"
+              className="btn btn-tonal"
+              onClick={() => setGenerateOpen(true)}
+              disabled={teachers.length === 0 || classes.length === 0}
+            >
+              <Sparkle size={18} className="icon-teal" aria-hidden="true" />
+              <span>Buat Otomatis</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-tonal"
+              onClick={() => {
+                setClearTarget('all');
+                setClearOpen(true);
+              }}
+              disabled={schedules.length === 0}
+            >
+              <Trash size={18} className="icon-red" aria-hidden="true" />
+              <span>Kosongkan Jadwal</span>
+            </button>
             <Link href="/teaching-schedules/recap" className="btn btn-tonal">
               <ChartBar size={18} className="icon-pink" aria-hidden="true" />
               <span>Rekap Jam</span>
@@ -660,10 +745,10 @@ export default function TeachingSchedulePage() {
                 <option value="" disabled>
                   Pilih mata pelajaran
                 </option>
-                {form.data.mapel && !MAPEL_SET.has(form.data.mapel) && (
+                {form.data.mapel && !dynamicMapelSet.has(form.data.mapel) && (
                   <option value={form.data.mapel}>{form.data.mapel}</option>
                 )}
-                {MAPEL_GROUPS.map((group) => (
+                {dynamicMapelGroups.map((group) => (
                   <optgroup key={group.label} label={group.label}>
                     {group.options.map((mapel) => (
                       <option key={mapel} value={mapel}>
@@ -783,6 +868,143 @@ export default function TeachingSchedulePage() {
         academicYears={academicYears}
         activeAcademicYear={activeAcademicYear}
       />
+
+      <NativeDialog
+        open={generateOpen}
+        onClose={() => setGenerateOpen(false)}
+        title="Buat Jadwal Mengajar Otomatis"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setGenerating(true);
+            void mutate(
+              'POST',
+              '/teaching-schedules/generate',
+              {
+                mode: generateMode,
+                ...(effectiveGenerateCurriculum ? { curriculum: effectiveGenerateCurriculum } : {}),
+              },
+              {
+                preserveScroll: true,
+                onSuccess: () => setGenerateOpen(false),
+                onFinish: () => setGenerating(false),
+              },
+            );
+          }}
+        >
+          <div className="form-stack">
+            <p className="cell-sub" style={{ margin: 0 }}>
+              Susun jadwal mengajar untuk {classes.length} kelas aktif berdasarkan bobot JJM di halaman Mata Pelajaran dan {teachers.filter((t) => t.isActive).length} guru aktif tanpa bentrok guru maupun kelas.
+            </p>
+            <div className="field">
+              <label htmlFor="gen-schedule-curriculum">Kurikulum (Sumber Mata Pelajaran &amp; JJM)</label>
+              {curriculumOptions.length === 0 ? (
+                <div className="feedback-card" data-tone="warn" role="status">
+                  <span>
+                    Belum ada data di halaman <strong>Pengaturan → Mata Pelajaran</strong>. Jadwal akan disusun dari jabatan guru aktif.
+                  </span>
+                </div>
+              ) : (
+                <select
+                  id="gen-schedule-curriculum"
+                  className="control-input"
+                  value={effectiveGenerateCurriculum}
+                  onChange={(e) => setGenerateCurriculum(e.target.value)}
+                >
+                  {curriculumOptions.map((cur) => (
+                    <option key={cur.name} value={cur.name}>
+                      {cur.name} ({cur.count} mapel)
+                    </option>
+                  ))}
+                </select>
+              )}
+              {effectiveGenerateCurriculum && (
+                <div className="cell-sub" style={{ marginTop: '0.25rem' }}>
+                  Menggunakan <strong>{selectedCurriculumSubjects.length} mata pelajaran</strong> (total{' '}
+                  {selectedCurriculumJjmTotal} JJM) dari{' '}
+                  <strong>{effectiveGenerateCurriculum}</strong> sesuai bobot JJM masing-masing mapel.
+                </div>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="gen-schedule-mode">Metode Penyusunan</label>
+              <select
+                id="gen-schedule-mode"
+                className="control-input"
+                value={generateMode}
+                onChange={(e) => setGenerateMode(e.target.value as 'replace' | 'fill')}
+              >
+                <option value="replace">Susun ulang semua jadwal dari awal (hapus jadwal lama)</option>
+                <option value="fill">Lengkapi slot yang masih kosong (pertahankan jadwal ada)</option>
+              </select>
+            </div>
+          </div>
+          <div className="dialog-footer dialog-footer-inline">
+            <button type="button" className="btn" onClick={() => setGenerateOpen(false)}>
+              Batal
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={generating}>
+              <Sparkle size={16} aria-hidden="true" />
+              <span>{generating ? 'Menyusun...' : 'Buat Jadwal'}</span>
+            </button>
+          </div>
+        </form>
+      </NativeDialog>
+
+      <NativeDialog
+        open={clearOpen}
+        onClose={() => setClearOpen(false)}
+        title="Kosongkan Jadwal Mengajar"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setClearing(true);
+            void mutate(
+              'POST',
+              '/teaching-schedules/clear',
+              {
+                kelas: clearTarget === 'class' && activeClass ? activeClass : '',
+              },
+              {
+                preserveScroll: true,
+                onSuccess: () => setClearOpen(false),
+                onFinish: () => setClearing(false),
+              },
+            );
+          }}
+        >
+          <div className="form-stack">
+            <p className="cell-sub" style={{ margin: 0 }}>
+              Pilih cakupan jadwal mengajar pada periode aktif yang ingin dikosongkan. Tindakan ini menghapus sesi terjadwal dan tidak dapat dibatalkan.
+            </p>
+            <div className="field">
+              <label htmlFor="clear-schedule-target">Cakupan Pengosongan</label>
+              <select
+                id="clear-schedule-target"
+                className="control-input"
+                value={clearTarget}
+                onChange={(e) => setClearTarget(e.target.value as 'all' | 'class')}
+              >
+                <option value="all">Semua Kelas ({schedules.length} sesi)</option>
+                {activeClass && (
+                  <option value="class">Hanya Kelas {activeClass}</option>
+                )}
+              </select>
+            </div>
+          </div>
+          <div className="dialog-footer dialog-footer-inline">
+            <button type="button" className="btn" onClick={() => setClearOpen(false)}>
+              Batal
+            </button>
+            <button type="submit" className="btn btn-danger" disabled={clearing}>
+              <Trash size={16} aria-hidden="true" />
+              <span>{clearing ? 'Mengosongkan...' : 'Kosongkan Jadwal'}</span>
+            </button>
+          </div>
+        </form>
+      </NativeDialog>
 
       <NativeDialog
         open={confirmState !== null}

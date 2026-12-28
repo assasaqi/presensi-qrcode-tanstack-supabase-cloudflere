@@ -135,6 +135,7 @@ export async function resolvePageForPath(
     }
     case '/settings/school':
     case '/settings/operational':
+    case '/settings/subjects':
     case '/settings/users':
     case '/settings/security':
     case '/academic-years':
@@ -144,6 +145,7 @@ export async function resolvePageForPath(
         {
           '/settings/school': 'school',
           '/settings/operational': 'operational',
+          '/settings/subjects': 'subjects',
           '/settings/users': 'users',
           '/settings/security': 'security',
           '/academic-years': 'academic-years',

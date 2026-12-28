@@ -15,7 +15,7 @@ function buildSearchText(row: TeachingScheduleRecapItem): string {
   for (const kelas of row.classes) {
     parts.push(kelas.name);
     for (const subject of kelas.subjects) {
-      parts.push(subject.mapel, ...subject.days);
+      parts.push(subject.mapel, ...subject.days, ...(subject.scheduleSlots ?? []));
     }
   }
   return parts.join(' ').toLowerCase();
@@ -73,7 +73,6 @@ export default function TeachingScheduleRecapPage() {
   return (
     <>
       <Head title="Rekap Jadwal Mengajar" />
-      <style>{`@page { size: A4 portrait; margin: 0; }`}</style>
 
       <div className="report-page">
         <PrintReportHeader
@@ -137,6 +136,13 @@ export default function TeachingScheduleRecapPage() {
             aria-label="Tabel rekap jadwal mengajar"
           >
             <table className="report-table teaching-recap-table">
+              <colgroup>
+                <col className="recap-col-no" />
+                <col className="recap-col-teacher" />
+                <col className="recap-col-classes" />
+                <col className="recap-col-count" />
+                <col className="recap-col-total" />
+              </colgroup>
               <thead>
                 <tr>
                   <th scope="col" style={{ inlineSize: '3.5rem' }}>No</th>
@@ -180,22 +186,23 @@ export default function TeachingScheduleRecapPage() {
                               <div key={kelas.name} className="recap-class-group">
                                 <div className="recap-class-head">
                                   <span className="recap-class-name">{kelas.name}</span>
-                                  <span className="recap-class-hours num">
-                                    {kelas.totalHours} jam
-                                  </span>
                                 </div>
                                 <div className="recap-subject-list">
-                                  {kelas.subjects.map((subject) => (
-                                    <div key={subject.mapel} className="recap-subject-row">
-                                      <span className="recap-subject-name">{subject.mapel}</span>
-                                      <span className="recap-subject-meta num">
-                                        {subject.hours} jam
-                                        {subject.days.length > 0
-                                          ? ` · ${subject.days.join(', ')}`
-                                          : ''}
-                                      </span>
-                                    </div>
-                                  ))}
+                                  {kelas.subjects.map((subject) => {
+                                    const slotInfo =
+                                      subject.scheduleSlots && subject.scheduleSlots.length > 0
+                                        ? subject.scheduleSlots.join(', ')
+                                        : subject.days.join(', ');
+                                    return (
+                                      <div key={subject.mapel} className="recap-subject-row">
+                                        <span className="recap-subject-name">{subject.mapel}</span>
+                                        <span className="recap-subject-meta num">
+                                          {subject.hours} jam
+                                          {slotInfo ? ` · ${slotInfo}` : ''}
+                                        </span>
+                                      </div>
+                                    );
+                                  })}
                                 </div>
                               </div>
                             ))}

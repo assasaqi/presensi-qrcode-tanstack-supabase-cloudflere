@@ -1,8 +1,10 @@
-import { activeAcademicYearRow, HttpError, requireUser, type Ctx } from '../context';
+import { activeAcademicYearRow, getSetting, HttpError, requireUser, type Ctx } from '../context';
+import { chunk, selectAll } from '../db';
 import { DAY_LABELS } from '../time';
-import type { TeachingScheduleRow } from '../types';
+import type { AttendanceRuleRow, ClassRow, SubjectRow, TeacherRow, TeachingScheduleRow } from '../types';
 import { arrayValue, failure, intOrNull, readBody, text, type Data } from '../validate';
-import { flashSuccess } from './respond';
+import { flashError, flashSuccess } from './respond';
+import { planAutoTeachingSchedules } from './scheduleGenerator';
 
 const JAM_KE_OPTIONS = ['Jam ke-1', 'Jam ke-2', 'Jam ke-3', 'Jam ke-4', 'Jam ke-5', 'Jam ke-6', 'Jam ke-7', 'Jam ke-8'];
 
@@ -214,4 +216,139 @@ export async function destroyScheduleAction(ctx: Ctx, scheduleId: number): Promi
   const { error } = await ctx.db.from('teaching_schedules').delete().eq('id', scheduleId);
   if (error) throw new Error(error.message);
   return flashSuccess(ctx, 'Jadwal mengajar berhasil dihapus.');
+}
+
+/** POST /teaching-schedules/generate */
+export async function generateSchedulesAction(ctx: Ctx): Promise<Response> {
+  await requireUser(ctx, ['admin'], true);
+  const { data } = await readBody(ctx);
+  const rawMode = text(data, 'mode');
+  const mode: 'replace' | 'fill' = rawMode === 'fill' ? 'fill' : 'replace';
+  const curriculum = text(data, 'curriculum');
+
+  const [setting, activeYear, teachers, rules, allSubjects] = await Promise.all([
+    getSetting(ctx),
+    activeAcademicYearRow(ctx.db),
+    selectAll<Pick<TeacherRow, 'id' | 'name' | 'position' | 'is_active'>>(() =>
+      ctx.db.from('teachers').select('id, name, position, is_active').eq('is_active', true).order('name').order('id') as never,
+    ),
+    selectAll<AttendanceRuleRow>(() =>
+      ctx.db.from('attendance_rules').select('*').order('target_type').order('day_of_week').order('id') as never,
+    ),
+    selectAll<Pick<SubjectRow, 'id' | 'curriculum' | 'name' | 'jjm'>>(() =>
+      ctx.db.from('subjects').select('id, curriculum, name, jjm').order('id') as never,
+    ).catch(() => [] as Pick<SubjectRow, 'id' | 'curriculum' | 'name' | 'jjm'>[]),
+  ]);
+
+  const curriculumSubjects =
+    curriculum !== ''
+      ? allSubjects.filter((s) => s.curriculum === curriculum)
+      : allSubjects;
+
+  if (curriculum !== '' && curriculumSubjects.length === 0) {
+    return flashError(
+      ctx,
+      `Belum ada mata pelajaran untuk kurikulum "${curriculum}" di Pengaturan → Mata Pelajaran.`,
+    );
+  }
+
+  const academicYearId = activeYear ? Number(activeYear.id) : null;
+  let classQuery = ctx.db.from('classes').select('id, academic_year_id, name, level').order('name').order('id');
+  if (academicYearId !== null) classQuery = classQuery.eq('academic_year_id', academicYearId);
+  const classes = await selectAll<Pick<ClassRow, 'id' | 'name' | 'level'>>(() => classQuery as never);
+
+  if (teachers.length === 0) {
+    return flashError(ctx, 'Belum ada data guru aktif untuk menyusun jadwal.');
+  }
+  if (classes.length === 0) {
+    return flashError(ctx, 'Belum ada data kelas pada tahun ajaran aktif.');
+  }
+
+  let existingSchedules: TeachingScheduleRow[] = [];
+  if (mode === 'fill') {
+    existingSchedules = await selectAll<TeachingScheduleRow>(() => {
+      let q = ctx.db.from('teaching_schedules').select('*').order('id');
+      if (academicYearId !== null) q = q.eq('academic_year_id', academicYearId);
+      return q as never;
+    });
+  }
+
+  const plan = planAutoTeachingSchedules({
+    teachers,
+    classes,
+    setting,
+    rules,
+    subjects: curriculumSubjects,
+    existingSchedules,
+    mode,
+  });
+
+  if (plan.items.length === 0) {
+    return flashError(
+      ctx,
+      mode === 'fill'
+        ? 'Semua slot jadwal kelas pada periode aktif sudah terisi.'
+        : curriculum !== ''
+          ? `Tidak ada guru aktif yang sesuai dengan mata pelajaran pada ${curriculum}.`
+          : 'Tidak ada jadwal yang dapat disusun dari data guru aktif (pastikan jabatan memuat mata pelajaran).',
+    );
+  }
+
+  if (mode === 'replace') {
+    let delQ = ctx.db.from('teaching_schedules').delete();
+    if (academicYearId !== null) delQ = delQ.eq('academic_year_id', academicYearId);
+    const { error: delErr } = await delQ;
+    if (delErr) throw new Error(delErr.message);
+  }
+
+  const nowIso = new Date().toISOString();
+  const payload = plan.items.map((item) => ({
+    academic_year_id: academicYearId,
+    teacher_id: item.teacher_id,
+    day_of_week: item.day_of_week,
+    mapel: item.mapel,
+    kelas: item.kelas,
+    jam_ke: item.jam_ke,
+    keterangan: null,
+    created_at: nowIso,
+    updated_at: nowIso,
+  }));
+
+  for (const part of chunk(payload, 200)) {
+    const { error: insErr } = await ctx.db.from('teaching_schedules').insert(part);
+    if (insErr) throw new Error(insErr.message);
+  }
+
+  const curriculumLabel = curriculum ? ` · ${curriculum}` : '';
+  return flashSuccess(
+    ctx,
+    `Jadwal mengajar berhasil disusun (${plan.totalBlocks} sesi / ${plan.totalHours} JP untuk ${classes.length} kelas${curriculumLabel}).`,
+  );
+}
+
+/** POST /teaching-schedules/clear */
+export async function clearSchedulesAction(ctx: Ctx): Promise<Response> {
+  await requireUser(ctx, ['admin'], true);
+  const { data } = await readBody(ctx);
+  const kelas = text(data, 'kelas');
+  const activeYear = await activeAcademicYearRow(ctx.db);
+  const academicYearId = activeYear ? Number(activeYear.id) : null;
+
+  let query = ctx.db.from('teaching_schedules').delete();
+  if (academicYearId !== null) {
+    query = query.eq('academic_year_id', academicYearId);
+  }
+  if (kelas !== '') {
+    query = query.eq('kelas', kelas);
+  }
+
+  const { error } = await query;
+  if (error) throw new Error(error.message);
+
+  return flashSuccess(
+    ctx,
+    kelas !== ''
+      ? `Jadwal mengajar kelas ${kelas} berhasil dikosongkan.`
+      : 'Seluruh jadwal mengajar pada periode aktif berhasil dikosongkan.',
+  );
 }

@@ -12,6 +12,7 @@ const BACKEND_GET_PREFIXES = [
   '/guru/export',
   '/reports/export',
   '/reports/monthly/export',
+  '/teaching-schedules/recap/export',
   '/cards/export-pdf',
 ];
 

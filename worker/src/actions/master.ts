@@ -23,6 +23,7 @@ import type {
   AttendanceRuleRow,
   CalendarEventRow,
   HolidayRow,
+  SubjectRow,
   Role,
   StudentRow,
   TeacherRow,
@@ -526,14 +527,28 @@ interface ClassInput {
 }
 
 async function validateClassInput(ctx: Ctx, data: Data): Promise<ClassInput> {
-  const academicYearId = intOrNull(data.academic_year_id);
+  let academicYearId = intOrNull(data.academic_year_id);
   const name = text(data, 'name');
   const rawLevel = text(data, 'level');
   const level = /^\d+$/.test(rawLevel) ? String(Number(rawLevel)) : '';
   const homeroomTeacherId = intOrNull(data.homeroom_teacher_id);
   const errors: Record<string, string> = {};
 
-  if (academicYearId === null) errors.academic_year_id = 'Tahun ajaran wajib dipilih.';
+  if (academicYearId === null) {
+    const { data: activeYear, error: activeYearErr } = await ctx.db
+      .from('academic_years')
+      .select('id')
+      .eq('is_active', true)
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (activeYearErr) throw new Error(activeYearErr.message);
+    if (activeYear) {
+      academicYearId = Number(activeYear.id);
+    } else {
+      errors.academic_year_id = 'Tahun ajaran aktif belum diatur di Pengaturan Operasional.';
+    }
+  }
   if (name === '') errors.name = 'Nama kelas wajib diisi.';
   else if (name.length > 40) errors.name = 'Nama kelas maksimal 40 karakter.';
   if (rawLevel === '') errors.level = 'Tingkat wajib diisi.';
@@ -1360,4 +1375,71 @@ export async function destroyCalendarEventAction(ctx: Ctx, eventId: number): Pro
   const { error } = await ctx.db.from('calendar_events').delete().eq('id', eventId);
   if (error) throw new Error(error.message);
   return flashSuccess(ctx, 'Agenda kalender berhasil dihapus.');
+}
+
+// =====================================================================
+// Mata Pelajaran
+// =====================================================================
+
+function validateSubjectInput(data: Data) {
+  const curriculum = text(data, 'curriculum') || 'Kurikulum Merdeka';
+  const name = text(data, 'name');
+  const groupName = text(data, 'group_name') || 'Umum';
+  const major = text(data, 'major') || 'UMUM';
+  const jjm = intOrNull(data.jjm);
+
+  const errors: Record<string, string> = {};
+  if (curriculum.length > 80) errors.curriculum = 'Nama kurikulum maksimal 80 karakter.';
+  if (name === '') errors.name = 'Nama mata pelajaran wajib diisi.';
+  else if (name.length > 120) errors.name = 'Nama mata pelajaran maksimal 120 karakter.';
+  if (groupName.length > 60) errors.group_name = 'Kelompok maksimal 60 karakter.';
+  if (major.length > 60) errors.major = 'Jurusan maksimal 60 karakter.';
+  if (jjm === null || jjm < 1 || jjm > 24) errors.jjm = 'JJM harus berupa angka antara 1 sampai 24.';
+  if (Object.keys(errors).length > 0) failure(errors);
+
+  return {
+    curriculum,
+    name,
+    group_name: groupName,
+    major,
+    jjm: jjm as number,
+  };
+}
+
+/** POST /subjects */
+export async function storeSubjectAction(ctx: Ctx): Promise<Response> {
+  await requireUser(ctx, ['admin']);
+  const { data } = await readBody(ctx);
+  const input = validateSubjectInput(data);
+  const nowIso = NOW();
+  const { error } = await ctx.db.from('subjects').insert({
+    ...input,
+    created_at: nowIso,
+    updated_at: nowIso,
+  });
+  if (error) throw new Error(error.message);
+  return flashSuccess(ctx, `Mata pelajaran ${input.name} berhasil ditambahkan.`);
+}
+
+/** PUT /subjects/:id */
+export async function updateSubjectAction(ctx: Ctx, subjectId: number): Promise<Response> {
+  await requireUser(ctx, ['admin']);
+  await findRow<SubjectRow>(ctx, 'subjects', subjectId, 'Mata pelajaran');
+  const { data } = await readBody(ctx);
+  const input = validateSubjectInput(data);
+  const { error } = await ctx.db
+    .from('subjects')
+    .update({ ...input, updated_at: NOW() })
+    .eq('id', subjectId);
+  if (error) throw new Error(error.message);
+  return flashSuccess(ctx, `Mata pelajaran ${input.name} berhasil diperbarui.`);
+}
+
+/** DELETE /subjects/:id */
+export async function destroySubjectAction(ctx: Ctx, subjectId: number): Promise<Response> {
+  await requireUser(ctx, ['admin']);
+  await findRow<SubjectRow>(ctx, 'subjects', subjectId, 'Mata pelajaran');
+  const { error } = await ctx.db.from('subjects').delete().eq('id', subjectId);
+  if (error) throw new Error(error.message);
+  return flashSuccess(ctx, 'Mata pelajaran berhasil dihapus.');
 }

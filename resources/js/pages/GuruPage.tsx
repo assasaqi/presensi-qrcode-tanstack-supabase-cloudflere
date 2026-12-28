@@ -2,8 +2,6 @@ import {
   CalendarCheck,
   CheckCircle,
   ClockCountdown,
-  FilePdf,
-  FileXls,
   Printer,
   UserCheck,
 } from '@phosphor-icons/react';
@@ -171,14 +169,6 @@ export default function GuruPage() {
     };
   }, [monthAttendances]);
 
-  const exportQueryString = useMemo(() => {
-    const params = new URLSearchParams({
-      type: 'daily',
-      month: selectedMonth,
-    });
-    return params.toString();
-  }, [selectedMonth]);
-
   const filtersNode = (
     <div className="panel-table-filters no-print" role="region" aria-label="Filter Presensi">
       <div className="field filter-input-period">
@@ -198,26 +188,6 @@ export default function GuruPage() {
 
   const actionsNode = (
     <div className="page-actions panel-table-actions no-print">
-      <a
-        href={`/guru/export?${exportQueryString}&format=xlsx`}
-        className="btn btn-tonal btn-sm"
-        aria-label="Unduh Excel"
-        title="Unduh Excel"
-      >
-        <md-ripple />
-        <FileXls size={16} className="icon-green" aria-hidden="true" />
-        <span>Excel</span>
-      </a>
-      <a
-        href={`/guru/export?${exportQueryString}&format=pdf`}
-        className="btn btn-sm"
-        aria-label="Unduh PDF"
-        title="Unduh PDF"
-      >
-        <md-ripple />
-        <FilePdf size={16} className="icon-red" aria-hidden="true" />
-        <span>PDF</span>
-      </a>
       <button
         type="button"
         className="btn btn-sm"
@@ -248,6 +218,9 @@ export default function GuruPage() {
   return (
     <>
       <Head title={tab === 'schedule' ? 'Jadwal Mengajar' : 'Presensi Saya'} />
+      {tab === 'schedule' && (
+        <style>{`@page { size: A4 landscape; margin: 15mm 12mm; @top-left { content: ""; } @top-center { content: ""; } @top-right { content: ""; } @bottom-left { content: ""; } @bottom-center { content: ""; } @bottom-right { content: ""; } }`}</style>
+      )}
 
       <div className="report-page">
         <PrintReportHeader
@@ -366,7 +339,7 @@ export default function GuruPage() {
             </div>
 
             <div className="table-wrapper" tabIndex={0} role="region" aria-label="Riwayat kehadiran harian">
-              <table className="report-table">
+              <table className="report-table teacher-history-table">
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>

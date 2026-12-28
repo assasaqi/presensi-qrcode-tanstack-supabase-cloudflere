@@ -2,13 +2,15 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.7.0',
+  version: '2.8.0',
   releasedAt: '28 Desember 2026',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Fitur unggah foto akun pengguna di halaman Pengaturan → Akun & PIN Pemindai QR lengkap dengan kompresi otomatis, kolom Foto, dan pembersihan foto lama',
-    'Integrasi avatar menu akun header dengan foto akun pengguna, foto profil guru terkait, atau logo lembaga secara otomatis',
+    'Menu Pengaturan → Mata Pelajaran (/settings/subjects) lengkap dengan data Kurikulum Merdeka & Kurikulum Berbasis Cinta (KBC) sesuai JJM Kemenag',
+    'Pembuatan jadwal mengajar otomatis terintegrasi kurikulum & bobot JJM, plus fitur Kosongkan Jadwal dan rekap jadwal mengajar 2 kolom',
+    'Penyeragaman seluruh dokumen cetak/PDF (tombol Cetak & Cetak Matriks, font Arial, teks hitam, garis tabel tegas, dan margin A4 standar)',
+    'Perapian pembungkus teks 2 baris pada tabel di seluruh halaman dan penyelarasan judul halaman dengan menu navigasi',
   ],
 } as const;
 

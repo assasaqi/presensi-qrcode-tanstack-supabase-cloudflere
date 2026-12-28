@@ -6,6 +6,7 @@ import { drawAttendanceReportPdf, drawQrCardsPdf, type QrCardItem } from '../exp
 import type { ExportPayload } from '../export/types';
 import { buildAttendanceXlsx, buildImportTemplateXlsx } from '../export/xlsx';
 import { resolveGuruTeacher } from '../pages/guru';
+import { buildTeachingScheduleRecapData } from '../pages/schedules';
 import type { ClassWithTeacher } from '../pages/shared';
 import { formatDateId, formatMonthId, monthRange, nowInTz, printedAtLabel, sanitizeDate, sanitizeMonth } from '../time';
 import type { AttendanceRow, StudentRow, TeacherRow } from '../types';
@@ -450,6 +451,67 @@ export async function guruExportAction(ctx: Ctx): Promise<Response> {
     centerCols: dataset.centerCols ?? [],
     rightCols: dataset.rightCols ?? [],
     homeroomSignatory: null,
+  });
+}
+
+/** GET /teaching-schedules/recap/export — rekap jadwal mengajar per guru (PDF ringkas). */
+export async function teachingScheduleRecapExportAction(ctx: Ctx): Promise<Response> {
+  await requireUser(ctx, ['admin', 'piket', 'kepala_madrasah'], true);
+  const setting = await getSetting(ctx);
+  const local = nowInTz(setting.timezone || 'Asia/Jakarta');
+  const { activeYear, recap } = await buildTeachingScheduleRecapData(ctx);
+
+  const periodLabel = activeYear
+    ? `Tahun Ajaran ${activeYear.name} (${activeYear.semester === 'genap' ? 'Genap' : 'Ganjil'})`
+    : 'Periode Aktif';
+
+  const distinctClasses = new Set<string>();
+  let totalHours = 0;
+  let totalClassSlots = 0;
+
+  const rows: (string | number)[][] = recap.map((row, idx) => {
+    totalHours += row.totalHours;
+    totalClassSlots += row.classCount;
+    for (const c of row.classes) distinctClasses.add(c.name.trim().toLowerCase());
+
+    const teacherInfo = [
+      row.teacherName,
+      `${row.teacherPosition}${row.teacherNip ? ` · PegID ${row.teacherNip}` : ''}`,
+    ].join('\n');
+
+    const classEntries = row.classes.map((cls) => {
+      const subjText = cls.subjects
+        .map((s) => {
+          const slots = s.scheduleSlots.length > 0 ? s.scheduleSlots.join(', ') : s.days.join(', ');
+          return `${s.mapel} (${s.hours} JP${slots ? `: ${slots}` : ''})`;
+        })
+        .join('; ');
+      return `${cls.name}: ${subjText}`;
+    });
+    const pairedLines: string[] = [];
+    for (let i = 0; i < classEntries.length; i += 2) {
+      const left = classEntries[i];
+      const right = classEntries[i + 1] ?? '';
+      pairedLines.push(right ? `${left}\t${right}` : left);
+    }
+    const scheduleInfo = pairedLines.length === 0 ? '-' : pairedLines.join('\n');
+
+    return [idx + 1, teacherInfo, scheduleInfo, row.classCount, `${row.totalHours} JP`];
+  });
+
+  return sendExport(ctx, 'pdf', `rekap-jadwal-mengajar-${localStamp(local)}`, {
+    title: 'Rekap Jadwal Mengajar',
+    periodLabel,
+    targetLabel: `${recap.length} Guru · ${distinctClasses.size} Kelas`,
+    headers: ['No', 'Nama Guru', 'Jadwal Mengajar', 'Kls', 'Total'],
+    rows,
+    summaryRow: ['', `Total (${recap.length} guru)`, `${distinctClasses.size} kelas diajar`, totalClassSlots, `${totalHours} JP`],
+    summaryNote: null,
+    centerCols: [0, 3],
+    rightCols: [4],
+    homeroomSignatory: null,
+    compact: true,
+    orientation: 'portrait',
   });
 }
 

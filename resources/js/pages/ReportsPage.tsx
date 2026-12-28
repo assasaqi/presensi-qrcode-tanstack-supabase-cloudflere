@@ -2,8 +2,6 @@ import {
   ArrowRight,
   ArrowsClockwise,
   ClockCounterClockwise,
-  FilePdf,
-  FileXls,
   ListMagnifyingGlass,
   MagnifyingGlass,
   PencilSimple,
@@ -419,17 +417,6 @@ export default function ReportsPage() {
     return counts;
   }, [filteredEntities, dailyMap, isOffDay, isTeacher, teacherScheduleCheckActive, scheduledTeacherSet]);
 
-  const exportQueryString = useMemo(() => {
-    const params = new URLSearchParams({
-      date: selectedDate,
-      target: effectiveTarget,
-    });
-    if (!isTeacher && selectedClassId) {
-      params.set('class_id', selectedClassId);
-    }
-    return params.toString();
-  }, [selectedDate, effectiveTarget, isTeacher, selectedClassId]);
-
   const handleGenerateAlpa = () => {
     setGeneratingAlpa(true);
     void mutate(
@@ -554,16 +541,10 @@ export default function ReportsPage() {
   const pageTitle = tab === 'logs'
     ? 'Audit Log'
     : isTeacher
-      ? 'Laporan Guru'
+      ? 'Riwayat Guru'
       : isWali
-        ? 'Laporan & RDM'
-        : 'Laporan Siswa';
-
-  const pageHeading = tab === 'logs'
-    ? 'Audit Log'
-    : isTeacher
-      ? 'Laporan Guru'
-      : 'Laporan Siswa';
+        ? 'Riwayat Harian'
+        : 'Riwayat Siswa';
 
   const reportFiltersNode = (
     <div className="panel-table-filters no-print" role="region" aria-label="Filter Laporan">
@@ -652,27 +633,11 @@ export default function ReportsPage() {
 
         <div className="page-header no-print">
           <div>
-            <h1 className="page-title">{pageHeading}</h1>
+            <h1 className="page-title">{pageTitle}</h1>
           </div>
 
           {tab === 'daily' && (
             <div className="page-actions panel-table-actions no-print">
-              <a
-                href={`/reports/export?format=pdf&${exportQueryString}`}
-                className="btn btn-sm"
-                title="Unduh Laporan Harian PDF"
-              >
-                <FilePdf size={16} className="icon-red" aria-hidden="true" />
-                <span>PDF</span>
-              </a>
-              <a
-                href={`/reports/export?format=xlsx&${exportQueryString}`}
-                className="btn btn-sm"
-                title="Unduh Laporan Harian Excel"
-              >
-                <FileXls size={16} className="icon-green" aria-hidden="true" />
-                <span>Excel</span>
-              </a>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -785,7 +750,7 @@ export default function ReportsPage() {
                             {rec ? (
                               <StatusTag status={rec.status} />
                             ) : isOffDay ? (
-                              <span className="status-tag" data-tone="neutral">Libur</span>
+                              <span className="cell-sub">Libur</span>
                             ) : isTeacher && teacherScheduleCheckActive && !scheduledTeacherSet.has(entity.id) ? (
                               <span className="cell-sub">Tidak Ada Jadwal</span>
                             ) : (

@@ -166,6 +166,15 @@ export interface TeacherPicketScheduleRow {
   kegiatan: string | null;
 }
 
+export interface SubjectRow {
+  id: number;
+  curriculum: string;
+  name: string;
+  group_name: string;
+  major: string;
+  jjm: number;
+}
+
 export interface AuthUser {
   id: number;
   name: string;

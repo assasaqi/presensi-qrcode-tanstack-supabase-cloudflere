@@ -1,9 +1,13 @@
 import {
+  CaretLeft,
+  CaretRight,
   CheckCircle,
+  Copy,
   ImageSquare,
   MapPin,
   PencilSimple,
   Plus,
+  Printer,
   Prohibit,
   ShieldCheck,
   Trash,
@@ -14,14 +18,16 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { DatePickerInput } from '../components/DatePickerInput';
 import { NativeDialog } from '../components/NativeDialog';
 import { PhotoUploadField } from '../components/PhotoUploadField';
+import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { RowActionMenu } from '../components/RowActionMenu';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
+import { getTodayIso } from '../services/date';
 import { requestCurrentPosition } from '../services/geolocation';
 import { compressImageFile } from '../services/imageCompression';
-import { AcademicYear, AttendanceRule, Role, SharedPageProps, User } from '../types/attendance';
+import { AcademicYear, AttendanceRule, Role, SharedPageProps, Subject, User } from '../types/attendance';
 
-type SettingsTab = 'school' | 'operational' | 'users' | 'security';
+type SettingsTab = 'school' | 'operational' | 'subjects' | 'users' | 'security';
 type LegacySettingsTab = 'academic-years' | 'rules' | 'holidays';
 
 interface SettingsProps extends SharedPageProps {
@@ -29,6 +35,7 @@ interface SettingsProps extends SharedPageProps {
   academicYears: AcademicYear[];
   rules: AttendanceRule[];
   users?: User[];
+  subjects?: Subject[];
 }
 
 interface ConfirmState {
@@ -67,14 +74,24 @@ function defaultAcademicYearDates(name: string, semester: 'ganjil' | 'genap'): {
 const TAB_ROUTES: Record<SettingsTab, string> = {
   school: '/settings/school',
   operational: '/settings/operational',
+  subjects: '/settings/subjects',
   users: '/settings/users',
   security: '/settings/security',
 };
 
+const CURRICULUM_OPTIONS = [
+  'Kurikulum Merdeka',
+  'Kurikulum 2013 (K13)',
+  'Kurikulum Berbasis Cinta (KBC)',
+] as const;
+
+const SUBJECT_GROUP_SUGGESTIONS = ['Umum', 'Agama', 'Muatan Lokal', 'Pilihan', 'Wajib'] as const;
+const SUBJECT_MAJOR_SUGGESTIONS = ['UMUM', 'IPA', 'IPS', 'Keagamaan'] as const;
+
 // Tahun Ajaran & Aturan Jam kini tergabung ke dalam tab Operasional.
 const normalizeTab = (raw: string | undefined): SettingsTab => {
   if (raw === 'academic-years' || raw === 'rules') return 'operational';
-  if (raw === 'school' || raw === 'operational' || raw === 'users' || raw === 'security') return raw;
+  if (raw === 'school' || raw === 'operational' || raw === 'subjects' || raw === 'users' || raw === 'security') return raw;
   return 'school';
 };
 
@@ -91,7 +108,7 @@ const isTeacherRole = (role: Role): boolean => role === 'guru' || role === 'wali
 export default function SettingsPage() {
   const { props } = usePage<SettingsProps>();
   const { navigate, mutate } = useAppNavigation();
-  const { auth, schoolSetting, initialTab, academicYears, rules, users = [] } = props;
+  const { auth, schoolSetting, initialTab, academicYears, rules, users = [], subjects = [] } = props;
 
   const [tab, setTab] = useState<SettingsTab>(() => normalizeTab(initialTab || 'school'));
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
@@ -99,6 +116,13 @@ export default function SettingsPage() {
   const [yearModalOpen, setYearModalOpen] = useState(false);
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [subjectModalOpen, setSubjectModalOpen] = useState(false);
+  const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
+  const [subjectCurriculum, setSubjectCurriculum] = useState<string>('Kurikulum Merdeka');
+  const [subjectSearch, setSubjectSearch] = useState('');
+  const [subjectPageSize, setSubjectPageSize] = useState<number>(10);
+  const [subjectPage, setSubjectPage] = useState<number>(1);
+  const [subjectCopied, setSubjectCopied] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoClientError, setLogoClientError] = useState<string | null>(null);
@@ -109,7 +133,114 @@ export default function SettingsPage() {
     SortState<'target' | 'day' | 'checkIn' | 'tolerance' | 'cutoff' | 'checkOut'>
   >(null);
   const [userSort, setUserSort] = useState<SortState<'name' | 'username' | 'role' | 'pin' | 'status'>>(null);
+  const [subjectSort, setSubjectSort] = useState<SortState<'name' | 'groupName' | 'major' | 'jjm'>>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
+
+  const subjectForm = useForm({
+    curriculum: 'Kurikulum Merdeka',
+    name: '',
+    group_name: 'Umum',
+    major: 'UMUM',
+    jjm: '2',
+  });
+
+  const curriculumFilterOptions = useMemo(() => {
+    const set = new Set<string>(CURRICULUM_OPTIONS);
+    for (const s of subjects) {
+      if (s.curriculum) set.add(s.curriculum);
+    }
+    return Array.from(set);
+  }, [subjects]);
+
+  const filteredSubjects = useMemo(() => {
+    const q = subjectSearch.trim().toLowerCase();
+    const matched = subjects.filter((s) => {
+      if (s.curriculum !== subjectCurriculum) return false;
+      if (
+        q &&
+        !s.name.toLowerCase().includes(q) &&
+        !s.groupName.toLowerCase().includes(q) &&
+        !s.major.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+    return sortRows(matched, subjectSort, (s, key) => {
+      switch (key) {
+        case 'name':
+          return s.name;
+        case 'groupName':
+          return s.groupName;
+        case 'major':
+          return s.major;
+        case 'jjm':
+          return s.jjm;
+      }
+    });
+  }, [subjects, subjectCurriculum, subjectSearch, subjectSort]);
+
+  const subjectTotalPages = Math.max(1, Math.ceil(filteredSubjects.length / subjectPageSize));
+  const safeSubjectPage = Math.min(subjectPage, subjectTotalPages);
+
+  useEffect(() => {
+    setSubjectPage(1);
+  }, [subjectCurriculum, subjectSearch, subjectPageSize]);
+
+  const openSubjectCreate = () => {
+    setEditingSubject(null);
+    subjectForm.setData({
+      curriculum: subjectCurriculum,
+      name: '',
+      group_name: 'Umum',
+      major: 'UMUM',
+      jjm: '2',
+    });
+    subjectForm.clearErrors();
+    setSubjectModalOpen(true);
+  };
+
+  const openSubjectEdit = (subject: Subject) => {
+    setEditingSubject(subject);
+    subjectForm.setData({
+      curriculum: subject.curriculum,
+      name: subject.name,
+      group_name: subject.groupName,
+      major: subject.major,
+      jjm: String(subject.jjm),
+    });
+    subjectForm.clearErrors();
+    setSubjectModalOpen(true);
+  };
+
+  const submitSubject = (e: FormEvent) => {
+    e.preventDefault();
+    if (editingSubject) {
+      subjectForm.put(`/subjects/${editingSubject.id}`, {
+        preserveScroll: true,
+        onSuccess: () => setSubjectModalOpen(false),
+      });
+    } else {
+      subjectForm.post('/subjects', {
+        preserveScroll: true,
+        onSuccess: () => setSubjectModalOpen(false),
+      });
+    }
+  };
+
+  const handleCopySubjects = async () => {
+    const header = ['No', 'Mata Pelajaran', 'Kelompok', 'Jurusan', 'JJM'].join('\t');
+    const lines = filteredSubjects.map((s, idx) =>
+      [idx + 1, s.name, s.groupName, s.major, s.jjm].join('\t'),
+    );
+    try {
+      await navigator.clipboard.writeText([header, ...lines].join('\n'));
+      setSubjectCopied(true);
+      window.setTimeout(() => setSubjectCopied(false), 1800);
+    } catch {
+      // Clipboard API tidak tersedia di konteks non-aman
+    }
+  };
 
   const sortedAcademicYears = useMemo(
     () =>
@@ -511,13 +642,21 @@ export default function SettingsPage() {
       <Head title="Pengaturan" />
 
       <div className="report-page">
-        <div className="page-header">
+        {tab === 'subjects' && (
+          <PrintReportHeader
+            schoolSetting={schoolSetting}
+            title="Daftar Mata Pelajaran"
+            subtitle={`${subjectCurriculum} · ${filteredSubjects.length} mata pelajaran`}
+          />
+        )}
+
+        <div className="page-header no-print">
           <div>
-            <h1 className="page-title">Pengaturan Sistem</h1>
+            <h1 className="page-title">Pengaturan</h1>
           </div>
         </div>
 
-        <div className="tablist" role="tablist" aria-label="Kategori Pengaturan">
+        <div className="tablist no-print" role="tablist" aria-label="Kategori Pengaturan">
           <button
             type="button"
             role="tab"
@@ -535,6 +674,15 @@ export default function SettingsPage() {
             onClick={() => switchTab('operational')}
           >
             Operasional
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="tab-btn"
+            aria-selected={tab === 'subjects'}
+            onClick={() => switchTab('subjects')}
+          >
+            Mata Pelajaran
           </button>
           <button
             type="button"
@@ -1121,6 +1269,242 @@ export default function SettingsPage() {
             </form>
           </div>
         )}
+
+        {tab === 'subjects' && (
+          <>
+            <section className="panel-table" aria-label="Daftar Mata Pelajaran">
+              <div className="panel-table-head subject-panel-head no-print">
+                <div className="subject-head-top">
+                  <div>
+                    <h2 className="panel-table-title">Mata Pelajaran</h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={openSubjectCreate}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    <span>Tambah</span>
+                  </button>
+                </div>
+
+                <div className="subject-curriculum-row">
+                  <div className="field subject-curriculum-field">
+                    <label htmlFor="subject-curriculum">Kurikulum</label>
+                    <select
+                      id="subject-curriculum"
+                      className="control-input"
+                      value={subjectCurriculum}
+                      onChange={(e) => setSubjectCurriculum(e.target.value)}
+                    >
+                      {curriculumFilterOptions.map((cur) => (
+                        <option key={cur} value={cur}>
+                          {cur}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="subject-toolbar">
+                  <div className="subject-toolbar-left">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => void handleCopySubjects()}
+                      disabled={filteredSubjects.length === 0}
+                    >
+                      <Copy size={16} aria-hidden="true" />
+                      <span>{subjectCopied ? 'Tersalin' : 'Copy'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => window.print()}
+                      disabled={filteredSubjects.length === 0}
+                    >
+                      <Printer size={16} className="icon-indigo" aria-hidden="true" />
+                      <span>Cetak</span>
+                    </button>
+                    <div className="subject-per-page">
+                      <label htmlFor="subject-page-size" className="visually-hidden">
+                        Jumlah baris per halaman
+                      </label>
+                      <select
+                        id="subject-page-size"
+                        className="control-input"
+                        value={String(subjectPageSize)}
+                        onChange={(e) => setSubjectPageSize(Number(e.target.value))}
+                      >
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                      </select>
+                      <span className="cell-sub">baris</span>
+                    </div>
+                  </div>
+
+                  <search className="field filter-search subject-search">
+                    <label htmlFor="subject-search" className="visually-hidden">
+                      Cari mapel atau kelompok
+                    </label>
+                    <input
+                      id="subject-search"
+                      type="search"
+                      className="control-input"
+                      placeholder="Cari mapel atau kelompok..."
+                      value={subjectSearch}
+                      onChange={(e) => setSubjectSearch(e.target.value)}
+                    />
+                  </search>
+                </div>
+              </div>
+
+              <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabel Mata Pelajaran">
+                <table className="report-table subject-data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col" style={{ inlineSize: '4rem', textAlign: 'center' }}>
+                        Nomor
+                      </th>
+                      <SortableTh
+                        label="Mata Pelajaran"
+                        sortKey="name"
+                        sort={subjectSort}
+                        onToggle={(k) => setSubjectSort((s) => nextSort(s, k))}
+                        style={{ minInlineSize: '14rem' }}
+                      />
+                      <SortableTh
+                        label="Kelompok"
+                        sortKey="groupName"
+                        sort={subjectSort}
+                        onToggle={(k) => setSubjectSort((s) => nextSort(s, k))}
+                        style={{ minInlineSize: '8.5rem' }}
+                      />
+                      <SortableTh
+                        label="Jurusan"
+                        sortKey="major"
+                        sort={subjectSort}
+                        onToggle={(k) => setSubjectSort((s) => nextSort(s, k))}
+                        style={{ minInlineSize: '8rem' }}
+                      />
+                      <SortableTh
+                        label="JJM"
+                        sortKey="jjm"
+                        sort={subjectSort}
+                        onToggle={(k) => setSubjectSort((s) => nextSort(s, k))}
+                        className="col-num-center"
+                        style={{ inlineSize: '5.5rem' }}
+                      />
+                      <th scope="col" className="col-num-right no-print" style={{ inlineSize: '5rem' }}>
+                        Aksi
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredSubjects.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} style={{ textAlign: 'center', padding: '1.5rem' }}>
+                          Belum ada data mata pelajaran yang cocok.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredSubjects.map((subject, idx) => {
+                        const pageStart = (safeSubjectPage - 1) * subjectPageSize;
+                        const isOutsidePage = idx < pageStart || idx >= pageStart + subjectPageSize;
+                        return (
+                          <tr key={subject.id} className={isOutsidePage ? 'print-only-row' : undefined}>
+                            <td className="num" style={{ textAlign: 'center' }}>
+                              {idx + 1}
+                            </td>
+                            <td className="cell-wrap" style={{ fontWeight: 500 }}>
+                              <span className="cell-two-lines" title={subject.name}>
+                                {subject.name}
+                              </span>
+                            </td>
+                            <td className="cell-wrap">
+                              <span className="cell-two-lines" title={subject.groupName}>
+                                {subject.groupName}
+                              </span>
+                            </td>
+                            <td className="cell-wrap">
+                              <span className="cell-two-lines" title={subject.major}>
+                                {subject.major}
+                              </span>
+                            </td>
+                            <td className="num col-num-center">{subject.jjm}</td>
+                            <td className="col-num-right no-print" style={{ whiteSpace: 'nowrap' }}>
+                              <RowActionMenu
+                                ariaLabel={`Aksi mata pelajaran ${subject.name}`}
+                                actions={[
+                                  {
+                                    key: 'edit',
+                                    label: 'Edit',
+                                    icon: <PencilSimple size={14} aria-hidden="true" />,
+                                    onClick: () => openSubjectEdit(subject),
+                                  },
+                                  {
+                                    key: 'delete',
+                                    label: 'Hapus',
+                                    tone: 'danger',
+                                    icon: <Trash size={14} aria-hidden="true" />,
+                                    onClick: () =>
+                                      setConfirmState({
+                                        title: 'Hapus Mata Pelajaran',
+                                        message: `Yakin ingin menghapus mata pelajaran "${subject.name}"?`,
+                                        confirmLabel: 'Hapus',
+                                        danger: true,
+                                        onConfirm: () => void mutate('DELETE', `/subjects/${subject.id}`),
+                                      }),
+                                  },
+                                ]}
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="panel-table-foot num">
+                <span>
+                  {filteredSubjects.length === 0
+                    ? '0 mata pelajaran'
+                    : `Menampilkan ${(safeSubjectPage - 1) * subjectPageSize + 1}–${Math.min(
+                        safeSubjectPage * subjectPageSize,
+                        filteredSubjects.length,
+                      )} dari ${filteredSubjects.length} mata pelajaran`}
+                </span>
+                <div className="subject-pagination no-print" role="navigation" aria-label="Navigasi halaman mata pelajaran">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-icon-only"
+                    disabled={safeSubjectPage <= 1}
+                    onClick={() => setSubjectPage((p) => Math.max(1, p - 1))}
+                    aria-label="Halaman sebelumnya"
+                    title="Halaman sebelumnya"
+                  >
+                    <CaretLeft size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-icon-only"
+                    disabled={safeSubjectPage >= subjectTotalPages}
+                    onClick={() => setSubjectPage((p) => Math.min(subjectTotalPages, p + 1))}
+                    aria-label="Halaman berikutnya"
+                    title="Halaman berikutnya"
+                  >
+                    <CaretRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </section>
+            <PrintReportFooter schoolSetting={schoolSetting} signedDateIso={getTodayIso()} />
+          </>
+        )}
       </div>
 
       <NativeDialog
@@ -1498,6 +1882,111 @@ export default function SettingsPage() {
             <button type="button" className="btn" onClick={() => setYearModalOpen(false)}>Batal</button>
             <button type="submit" className="btn btn-primary" disabled={yearForm.processing}>
               <span>{yearForm.processing ? 'Menyimpan...' : 'Tambahkan'}</span>
+            </button>
+          </div>
+        </form>
+      </NativeDialog>
+
+      <NativeDialog
+        open={subjectModalOpen}
+        onClose={() => setSubjectModalOpen(false)}
+        title={editingSubject ? 'Edit Mata Pelajaran' : 'Tambah Mata Pelajaran'}
+      >
+        <form onSubmit={submitSubject}>
+          <div className="form-stack">
+            <div className="field">
+              <label htmlFor="sub-curriculum">Kurikulum</label>
+              <select
+                id="sub-curriculum"
+                className="control-input"
+                value={subjectForm.data.curriculum}
+                onChange={(e) => subjectForm.setData('curriculum', e.target.value)}
+                required
+              >
+                {curriculumFilterOptions.map((cur) => (
+                  <option key={cur} value={cur}>
+                    {cur}
+                  </option>
+                ))}
+              </select>
+              {subjectForm.errors.curriculum && <span className="error-msg">{subjectForm.errors.curriculum}</span>}
+            </div>
+            <div className="field">
+              <label htmlFor="sub-name">Mata Pelajaran</label>
+              <input
+                id="sub-name"
+                type="text"
+                className="control-input"
+                placeholder="Contoh: Al-Qur'an Hadis"
+                value={subjectForm.data.name}
+                onChange={(e) => subjectForm.setData('name', e.target.value)}
+                required
+              />
+              {subjectForm.errors.name && <span className="error-msg">{subjectForm.errors.name}</span>}
+            </div>
+            <div className="grid-2">
+              <div className="field">
+                <label htmlFor="sub-group">Kelompok</label>
+                <input
+                  id="sub-group"
+                  type="text"
+                  list="subject-group-options"
+                  className="control-input"
+                  placeholder="Contoh: Umum"
+                  value={subjectForm.data.group_name}
+                  onChange={(e) => subjectForm.setData('group_name', e.target.value)}
+                  required
+                />
+                <datalist id="subject-group-options">
+                  {SUBJECT_GROUP_SUGGESTIONS.map((g) => (
+                    <option key={g} value={g} />
+                  ))}
+                </datalist>
+                {subjectForm.errors.group_name && <span className="error-msg">{subjectForm.errors.group_name}</span>}
+              </div>
+              <div className="field">
+                <label htmlFor="sub-major">Jurusan</label>
+                <input
+                  id="sub-major"
+                  type="text"
+                  list="subject-major-options"
+                  className="control-input"
+                  placeholder="Contoh: UMUM"
+                  value={subjectForm.data.major}
+                  onChange={(e) => subjectForm.setData('major', e.target.value)}
+                  required
+                />
+                <datalist id="subject-major-options">
+                  {SUBJECT_MAJOR_SUGGESTIONS.map((m) => (
+                    <option key={m} value={m} />
+                  ))}
+                </datalist>
+                {subjectForm.errors.major && <span className="error-msg">{subjectForm.errors.major}</span>}
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="sub-jjm">JJM (Jam Mengajar / Minggu)</label>
+              <input
+                id="sub-jjm"
+                type="number"
+                min={1}
+                max={24}
+                step={1}
+                inputMode="numeric"
+                className="control-input num"
+                value={subjectForm.data.jjm}
+                onChange={(e) => subjectForm.setData('jjm', e.target.value)}
+                required
+              />
+              {subjectForm.errors.jjm && <span className="error-msg">{subjectForm.errors.jjm}</span>}
+            </div>
+          </div>
+          <div className="dialog-footer dialog-footer-inline">
+            <button type="button" className="btn" onClick={() => setSubjectModalOpen(false)}>
+              Batal
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={subjectForm.processing}>
+              <span>{subjectForm.processing ? 'Menyimpan...' : 'Simpan'}</span>
             </button>
           </div>
         </form>

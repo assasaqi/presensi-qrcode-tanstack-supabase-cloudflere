@@ -252,6 +252,7 @@ const routeTree = rootRoute.addChildren([
     makeGuardedRoute('/teaching-schedules/recap', TeachingScheduleRecapPage, ['admin', 'piket', 'kepala_madrasah'], true),
     makeGuardedRoute('/settings/school', SettingsPage, ['admin']),
     makeGuardedRoute('/settings/operational', SettingsPage, ['admin']),
+    makeGuardedRoute('/settings/subjects', SettingsPage, ['admin']),
     makeGuardedRoute('/settings/users', SettingsPage, ['admin']),
     makeGuardedRoute('/settings/security', SettingsPage, ['admin']),
     makeGuardedRoute('/academic-years', SettingsPage, ['admin']),
@@ -264,7 +265,7 @@ export const router = createRouter({
   context: { queryClient },
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
-  defaultErrorComponent: ({ error, reset }) => (
+  defaultErrorComponent: ({ error }) => (
     <div style={{ padding: '2.5rem', textAlign: 'center', maxWidth: '32rem', margin: '0 auto' }}>
       <h1 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>Halaman gagal dimuat</h1>
       <p className="cell-sub" style={{ marginBottom: '1rem' }}>
@@ -277,9 +278,6 @@ export const router = createRouter({
       <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
         <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
           Muat Ulang Halaman
-        </button>
-        <button type="button" className="btn" onClick={() => reset()}>
-          Coba Lagi
         </button>
       </div>
     </div>

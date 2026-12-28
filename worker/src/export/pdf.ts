@@ -83,6 +83,7 @@ function computeColWidths(
     'Kelas',
     'Mapel',
     'Keterangan',
+    'Jadwal Mengajar',
   ]);
   const wrappable = headers.map((h) => flexNames.has(h));
 
@@ -93,12 +94,21 @@ function computeColWidths(
   const desired = headerW.slice();
   for (const row of rows) {
     for (let i = 0; i < n && i < row.length; i++) {
-      const w = doc.getTextWidth(pdfSafe(clean(row[i])));
+      const cellLines = pdfSafe(clean(row[i])).split('\n');
+      const w = Math.max(
+        ...cellLines.map((line) => {
+          if (!line.includes('\t')) return doc.getTextWidth(line);
+          const [l = '', r = ''] = line.split('\t');
+          return doc.getTextWidth(l) + (r ? doc.getTextWidth(r) + 4.0 : 0);
+        }),
+      );
       if (w > 0) desired[i] = Math.max(desired[i], w + 2 * padX + 0.8);
     }
   }
+  const hasRecapCol = headers.some((h) => h === 'Jadwal Mengajar');
   for (let i = 0; i < n; i++) {
-    desired[i] = Math.max(headerW[i], Math.min(desired[i], contentW * 0.44));
+    const capFrac = hasRecapCol ? (headers[i] === 'Jadwal Mengajar' ? 0.62 : 0.23) : 0.44;
+    desired[i] = Math.max(headerW[i], Math.min(desired[i], contentW * capFrac));
   }
 
   const minW = headers.map((_, i) => Math.max(headerW[i], wrappable[i] ? headerW[i] : desired[i]));
@@ -180,18 +190,44 @@ function renderTable(doc: jsPDF, o: TableOptions): number {
     doc.setFont('helvetica', bold ? 'bold' : 'normal');
     doc.setFontSize(o.fontSize);
     const n = o.headers.length;
-    const allLines: string[][] = [];
-    let maxLines = 1;
+    const gridColGap = 1.4;
+    const gridRowGap = 0.85;
+    const boxPadX = 1.1;
+    const boxPadY = 0.6;
+    type Grid2Pair = { left: string[]; right: string[]; boxH: number };
+    type CellVisual =
+      | { kind: 'lines'; lines: string[] }
+      | { kind: 'grid2'; rows: Grid2Pair[]; totalH: number; boxW: number };
+    const allCells: CellVisual[] = [];
+    let maxContentH = lineH;
     for (let i = 0; i < n; i++) {
       const raw = pdfSafe(clean(cells[i]));
       const avail = o.colWidths[i] - 2 * o.padX;
-      let lines: string[];
-      if (o.wrappable[i]) lines = splitLines(doc, raw, avail);
-      else lines = [fitText(doc, raw, avail)];
-      allLines.push(lines);
-      if (lines.length > maxLines) maxLines = lines.length;
+      if (kind === 'body' && o.wrappable[i] && raw.includes('\t')) {
+        const boxW = Math.max((avail - gridColGap) / 2, 12);
+        const boxAvail = Math.max(boxW - 2 * boxPadX, 8);
+        const gridRows: Grid2Pair[] = [];
+        let totalH = 0;
+        for (const pairLine of raw.split('\n')) {
+          const [lRaw = '', rRaw = ''] = pairLine.split('\t');
+          const left = lRaw ? splitLines(doc, lRaw, boxAvail) : [];
+          const right = rRaw ? splitLines(doc, rRaw, boxAvail) : [];
+          const span = Math.max(left.length, right.length, 1);
+          const boxH = span * lineH + 2 * boxPadY;
+          totalH += boxH;
+          gridRows.push({ left, right, boxH });
+        }
+        if (gridRows.length > 1) totalH += (gridRows.length - 1) * gridRowGap;
+        allCells.push({ kind: 'grid2', rows: gridRows, totalH, boxW });
+        if (totalH > maxContentH) maxContentH = totalH;
+      } else {
+        const lines = o.wrappable[i] ? splitLines(doc, raw, avail) : [fitText(doc, raw, avail)];
+        allCells.push({ kind: 'lines', lines });
+        const contentH = lines.length * lineH;
+        if (contentH > maxContentH) maxContentH = contentH;
+      }
     }
-    const rowH = maxLines * lineH + 2 * o.padY;
+    const rowH = maxContentH + 2 * o.padY;
     if (y + rowH > o.bottomY) {
       // Halaman lanjutan
       doc.addPage('a4', o.orientation);
@@ -261,13 +297,40 @@ function renderTable(doc: jsPDF, o: TableOptions): number {
       doc.setFont('helvetica', cellBold ? 'bold' : 'normal');
       doc.setFontSize(o.fontSize);
       setColor(doc, 'setTextColor', textColor);
-      const lines = allLines[i];
-      const blockH = lines.length * lineH;
-      const startCenter = y + (rowH - blockH) / 2 + lineH / 2;
-      const tx = align === 'left' ? x + o.padX : align === 'center' ? x + w / 2 : x + w - o.padX;
-      lines.forEach((line, li) => {
-        doc.text(line, tx, startCenter + li * lineH, { align, baseline: 'middle' });
-      });
+      const cell = allCells[i];
+      if (cell.kind === 'grid2') {
+        let boxY = y + (rowH - cell.totalH) / 2;
+        const leftBoxX = x + o.padX;
+        const rightBoxX = leftBoxX + cell.boxW + gridColGap;
+        const drawClassBox = (bx: number, lines: string[], bh: number) => {
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(0, 0, 0);
+          doc.setLineWidth(0.2);
+          doc.roundedRect(bx, boxY, cell.boxW, bh, 0.9, 0.9, 'FD');
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(o.fontSize);
+          doc.setTextColor(0, 0, 0);
+          lines.forEach((line, li) => {
+            doc.text(line, bx + boxPadX, boxY + boxPadY + (li + 0.5) * lineH, {
+              align: 'left',
+              baseline: 'middle',
+            });
+          });
+        };
+        for (const pair of cell.rows) {
+          if (pair.left.length > 0) drawClassBox(leftBoxX, pair.left, pair.boxH);
+          if (pair.right.length > 0) drawClassBox(rightBoxX, pair.right, pair.boxH);
+          boxY += pair.boxH + gridRowGap;
+        }
+      } else {
+        const lines = cell.lines;
+        const blockH = lines.length * lineH;
+        const startCenter = y + (rowH - blockH) / 2 + lineH / 2;
+        const tx = align === 'left' ? x + o.padX : align === 'center' ? x + w / 2 : x + w - o.padX;
+        lines.forEach((line, li) => {
+          doc.text(line, tx, startCenter + li * lineH, { align, baseline: 'middle' });
+        });
+      }
     }
     y += rowH;
   };
@@ -305,15 +368,16 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const matrix = Boolean(page.isMatrix);
-  const margin = matrix ? { t: 12, b: 15, l: 12, r: 12 } : { t: 14, b: 16, l: 15, r: 15 };
+  const compact = opts.compact;
+  const dense = matrix || compact;
+  const margin = dense ? { t: 11, b: 14, l: 12, r: 12 } : { t: 14, b: 16, l: 15, r: 15 };
   const contentW = pageW - margin.l - margin.r;
   const bottomY = pageH - margin.b;
-  const compact = opts.compact;
 
   let y = margin.t;
 
   // ---------- Kop sekolah (standar Tata Naskah Dinas) ----------
-  const logoSize = matrix ? 13 : 15;
+  const logoSize = dense ? 13 : 15;
   const hasLogo = Boolean(payload.logo);
   if (payload.logo) {
     try {
@@ -322,8 +386,8 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
       // abaikan gagal gambar logo
     }
   }
-  const kopTitleSize = matrix ? 11.5 : 13;
-  const kopMetaSize = matrix ? 7.8 : 8.4;
+  const kopTitleSize = dense ? 11.5 : 13;
+  const kopMetaSize = dense ? 7.8 : 8.4;
   const sidePad = hasLogo ? logoSize + 4 : 0;
   const kopTextMaxW = contentW - sidePad * 2;
   const kopCenterX = pageW / 2;
@@ -359,8 +423,8 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
   y += 4.2;
 
   // ---------- Meta laporan ----------
-  const titleSize = matrix ? 9.5 : 10.5;
-  const metaSize = matrix ? 7.5 : 8.2;
+  const titleSize = dense ? 9.5 : 10.5;
+  const metaSize = dense ? 7.5 : 8.2;
   setColor(doc, 'setTextColor', COLOR.text);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(titleSize);
@@ -430,7 +494,9 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
       logo: payload.logo,
     });
   } else {
-    const fontSize = compact ? 7.8 : 8.2;
+    const fontSize = compact ? 7.0 : 8.2;
+    const padX = compact ? 1.5 : 2.0;
+    const padY = compact ? 0.9 : 1.45;
     const { widths, wrappable } = computeColWidths(doc, headers, rows, contentW, fontSize);
     tableBottom = renderTable(doc, {
       headers,
@@ -444,8 +510,8 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
       leadCount: 0,
       offDaySet: new Set<number>(),
       fontSize,
-      padX: 2.0,
-      padY: 1.45,
+      padX,
+      padY,
       left: margin.l,
       contentW,
       topY: y,
@@ -559,7 +625,8 @@ function drawOneReportPage(doc: jsPDF, payload: ExportPayload, page: DocumentPag
 export function drawAttendanceReportPdf(payload: ExportPayload): Uint8Array {
   const multi = Boolean(payload.documentPages && payload.documentPages.length > 0);
   const matrix = Boolean(payload.matrix) && !multi;
-  const orientation: 'portrait' | 'landscape' = matrix ? 'landscape' : 'portrait';
+  const compact = Boolean(payload.compact) || multi;
+  const orientation: 'portrait' | 'landscape' = payload.orientation ?? (matrix ? 'landscape' : 'portrait');
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation });
   const pages: DocumentPage[] = multi
     ? (payload.documentPages as DocumentPage[])
@@ -583,11 +650,11 @@ export function drawAttendanceReportPdf(payload: ExportPayload): Uint8Array {
 
   pages.forEach((pageDef, idx) => {
     if (idx > 0) doc.addPage('a4', orientation);
-    drawOneReportPage(doc, payload, pageDef, { compact: multi, orientation });
+    drawOneReportPage(doc, payload, pageDef, { compact, orientation });
   });
 
   const totalPages = doc.getNumberOfPages();
-  const footMarginX = matrix ? 12 : 15;
+  const footMarginX = matrix || compact ? 12 : 15;
   for (let p = 1; p <= totalPages; p += 1) {
     doc.setPage(p);
     const pw = doc.internal.pageSize.getWidth();

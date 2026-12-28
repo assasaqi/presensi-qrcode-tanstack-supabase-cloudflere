@@ -40,6 +40,15 @@ export interface AcademicYear {
   isActive: boolean;
 }
 
+export interface Subject {
+  id: number;
+  curriculum: string;
+  name: string;
+  groupName: string;
+  major: string;
+  jjm: number;
+}
+
 export interface User {
   id: number;
   name: string;
@@ -155,6 +164,7 @@ export interface TeachingScheduleRecapItem {
       mapel: string;
       hours: number;
       days: string[];
+      scheduleSlots?: string[];
     }[];
   }[];
   totalHours: number;

@@ -212,7 +212,7 @@ export default function DashboardPage() {
       <div className="report-page">
         <div className="page-header">
           <div>
-            <h1 className="page-title">Ringkasan Kehadiran Hari Ini</h1>
+            <h1 className="page-title">Dashboard</h1>
           </div>
         </div>
 
