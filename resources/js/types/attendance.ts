@@ -46,6 +46,7 @@ export interface User {
   username: string;
   role: Role;
   teacherId?: number | null;
+  photoUrl?: string | null;
   kioskPin?: string;
   hasKioskPin?: boolean;
   isActive: boolean;

@@ -408,6 +408,33 @@
     font-weight: 700;
     font-size: 0.78rem;
     flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .account-trigger-avatar.is-photo {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+  }
+
+  .account-trigger-avatar.is-photo img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+  }
+
+  .account-trigger-avatar.is-logo {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    padding: 0.14rem;
+  }
+
+  .account-trigger-avatar.is-logo img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+    display: block;
   }
 
   .account-trigger-role {
@@ -459,6 +486,10 @@
     inline-size: 2.5rem;
     block-size: 2.5rem;
     font-size: 0.88rem;
+  }
+
+  .account-popover-avatar.is-logo {
+    padding: 0.2rem;
   }
 
   .user-chip-name {

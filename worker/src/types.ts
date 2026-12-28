@@ -171,6 +171,7 @@ export interface AuthUser {
   username: string;
   role: Role;
   teacher_id: number | null;
+  photoUrl?: string | null;
   kiosk_pin_hash: string | null;
   is_active: boolean;
   homeroomClassIds: number[];

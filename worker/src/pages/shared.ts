@@ -21,6 +21,7 @@ export async function baseProps(ctx: Ctx): Promise<Record<string, unknown>> {
             username: u.username,
             role: u.role,
             teacherId: u.teacher_id,
+            photoUrl: u.photoUrl ?? null,
             isActive: u.is_active,
             homeroomClassIds: u.homeroomClassIds,
             additionalTasks: u.additionalTasks,

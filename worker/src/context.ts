@@ -1,5 +1,6 @@
 import { generateShortQrToken, randomToken, sha256Hex } from './crypto';
 import { getDb, unwrap, type Db } from './db';
+import { resolveEntityPhotoUrl } from './serialize';
 import { nowInTz } from './time';
 import type { AuthUser, Env, PageResult, Role, SchoolSettingRow, UserRow } from './types';
 
@@ -206,17 +207,23 @@ export async function loadTeacherAccess(
   role: Role,
   teacherId: number | null,
   timezoneHint?: string | null,
-): Promise<{ additionalTasks: string[]; isStudentPicketToday: boolean }> {
-  if (!teacherId) return { additionalTasks: [], isStudentPicketToday: false };
-  const { data } = await db.from('teachers').select('additional_tasks, is_active').eq('id', teacherId).maybeSingle();
-  if (!data || !data.is_active) return { additionalTasks: [], isStudentPicketToday: false };
+): Promise<{ additionalTasks: string[]; isStudentPicketToday: boolean; photoUrl: string | null }> {
+  if (!teacherId) return { additionalTasks: [], isStudentPicketToday: false, photoUrl: null };
+  const { data } = await db
+    .from('teachers')
+    .select('additional_tasks, photo_path, is_active')
+    .eq('id', teacherId)
+    .maybeSingle();
+  const row = data as { additional_tasks?: unknown; photo_path?: string | null; is_active?: boolean } | null;
+  const photoUrl = row?.photo_path ? resolveEntityPhotoUrl('teachers', teacherId, row.photo_path) : null;
+  if (!row || !row.is_active) return { additionalTasks: [], isStudentPicketToday: false, photoUrl };
 
-  const additionalTasks = parseAdditionalTasks((data as { additional_tasks?: unknown }).additional_tasks);
+  const additionalTasks = parseAdditionalTasks(row.additional_tasks);
   const canCheckPicket = role === 'guru' || role === 'wali_kelas';
   const isStudentPicketToday = canCheckPicket
     ? await hasStudentPicketScheduleToday(db, teacherId, timezoneHint)
     : false;
-  return { additionalTasks, isStudentPicketToday };
+  return { additionalTasks, isStudentPicketToday, photoUrl };
 }
 
 async function resolveUser(ctx: Ctx): Promise<AuthUser | null> {
@@ -258,6 +265,7 @@ async function resolveUser(ctx: Ctx): Promise<AuthUser | null> {
     username: userRow.username,
     role: userRow.role,
     teacher_id: teacherId,
+    photoUrl: teacherAccess.photoUrl,
     kiosk_pin_hash: userRow.kiosk_pin_hash,
     is_active: Boolean(userRow.is_active),
     homeroomClassIds: homerooms,

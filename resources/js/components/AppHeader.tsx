@@ -578,6 +578,55 @@ export function AppMobileNav() {
   );
 }
 
+function AccountAvatar({
+  photoUrl,
+  logoUrl,
+  initials,
+  alt,
+  className = '',
+}: {
+  photoUrl?: string | null;
+  logoUrl?: string | null;
+  initials: string;
+  alt: string;
+  className?: string;
+}) {
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setPhotoFailed(false);
+  }, [photoUrl]);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [logoUrl]);
+
+  const activePhoto = photoUrl && !photoFailed ? photoUrl : null;
+  const activeLogo = !activePhoto && logoUrl && !logoFailed ? logoUrl : null;
+  const kindClass = activePhoto ? ' is-photo' : activeLogo ? ' is-logo' : '';
+
+  return (
+    <span className={`account-trigger-avatar${kindClass}${className ? ` ${className}` : ''}`}>
+      {activePhoto ? (
+        <img
+          src={activePhoto}
+          alt={alt}
+          onError={() => setPhotoFailed(true)}
+        />
+      ) : activeLogo ? (
+        <img
+          src={activeLogo}
+          alt="Logo lembaga"
+          onError={() => setLogoFailed(true)}
+        />
+      ) : (
+        initials
+      )}
+    </span>
+  );
+}
+
 export function AppTopbar({
   kioskLocked = false,
   onRequestUnlock,
@@ -595,6 +644,8 @@ export function AppTopbar({
   if (!currentUser) return null;
 
   const isKioskPage = url.split('?')[0].startsWith('/kiosk');
+  const teacherPhotoUrl = currentUser.photoUrl ?? null;
+  const schoolLogoUrl = props.schoolSetting?.logoUrl ?? null;
 
   return (
     <header className="topbar no-print">
@@ -637,7 +688,12 @@ export function AppTopbar({
                 title={`${currentUser.name} • ${roleLabel}`}
                 {...({ popoverTarget: 'account-menu-popover', popoverTargetAction: 'toggle' } as Record<string, string>)}
               >
-                <span className="account-trigger-avatar">{initials}</span>
+                <AccountAvatar
+                  photoUrl={teacherPhotoUrl}
+                  logoUrl={schoolLogoUrl}
+                  initials={initials}
+                  alt={currentUser.name}
+                />
               </button>
 
               <div
@@ -646,7 +702,13 @@ export function AppTopbar({
                 {...({ popover: 'auto' } as Record<string, string>)}
               >
                 <div className="account-popover-header">
-                  <span className="account-trigger-avatar account-popover-avatar">{initials}</span>
+                  <AccountAvatar
+                    photoUrl={teacherPhotoUrl}
+                    logoUrl={schoolLogoUrl}
+                    initials={initials}
+                    alt={currentUser.name}
+                    className="account-popover-avatar"
+                  />
                   <div style={{ minInlineSize: 0 }}>
                     <div className="user-chip-name">{currentUser.name}</div>
                     <div className="user-chip-role" style={{ overflowWrap: 'anywhere' }}>
