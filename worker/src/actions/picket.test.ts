@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizePicketKegiatan, parsePicketKegiatanList } from './picket';
+import { normalizePicketKegiatan, parsePicketKegiatanList, parseTeacherIds } from './picket';
 
 describe('picket kegiatan helpers', () => {
   it('parsePicketKegiatanList mendukung string tunggal, dipisah koma, dan array dengan deduplikasi', () => {
@@ -24,5 +24,11 @@ describe('picket kegiatan helpers', () => {
       items: ['Piket kantor'],
       invalid: ['Tugas liar'],
     });
+  });
+
+  it('parseTeacherIds mendukung array banyak guru dan fallback teacher_id tunggal tanpa duplikat', () => {
+    expect(parseTeacherIds({ teacher_ids: [1, '3', 1, 'abc', 5] })).toEqual([1, 3, 5]);
+    expect(parseTeacherIds({ teacher_id: '4' })).toEqual([4]);
+    expect(parseTeacherIds({})).toEqual([]);
   });
 });

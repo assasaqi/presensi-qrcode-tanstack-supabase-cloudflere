@@ -1,7 +1,7 @@
 import { activeAcademicYearRow, getSetting, HttpError, requireUser, withCookies, type Ctx } from '../context';
 import { chunk, selectAll } from '../db';
 import { buildDailyExportDataset, buildMonthlyMatrix, buildMonthlyMatrixBatch, holidaysInRange, principalTitle, teacherMonthlyDataset } from '../export/datasets';
-import { LOGO_BUCKET, downloadLogo, resolveLogoDataUri } from '../export/logo';
+import { downloadLogo, resolveLogoDataUri } from '../export/logo';
 import { drawAttendanceReportPdf, drawQrCardsPdf, type QrCardItem } from '../export/pdf';
 import type { ExportPayload } from '../export/types';
 import { buildAttendanceXlsx, buildImportTemplateXlsx } from '../export/xlsx';
@@ -527,20 +527,37 @@ export async function schoolLogoAction(ctx: Ctx): Promise<Response> {
   });
 }
 
+/** GET /photos/:target/:id — layani foto guru atau siswa dari Storage (terautentikasi). */
+export async function entityPhotoAction(ctx: Ctx, target: string, entityId: number): Promise<Response> {
+  await requireUser(ctx);
+  const table = target === 'teachers' ? 'teachers' : target === 'students' ? 'students' : null;
+  if (!table) return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+
+  const { data, error } = await ctx.db.from(table).select('photo_path').eq('id', entityId).maybeSingle();
+  if (error) throw new Error(error.message);
+  const path = (data as { photo_path: string | null } | null)?.photo_path;
+  if (!path) return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+
+  const file = await downloadLogo(ctx, path);
+  if (!file) return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+
+  return withCookies(
+    ctx,
+    new Response(file.bytes as unknown as BodyInit, {
+      status: 200,
+      headers: {
+        'Content-Type': file.mime,
+        'Cache-Control': 'private, max-age=86400',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    }),
+  );
+}
+
 /** GET /import-template/:type — unduh template impor XLSX. */
 export async function importTemplateAction(ctx: Ctx, type: 'teachers' | 'students'): Promise<Response> {
   await requireUser(ctx, ['admin']);
   const bytes = buildImportTemplateXlsx(type);
   return fileResponse(ctx, bytes, XLSX_MIME, `template-import-${type}.xlsx`);
-}
-
-/** Hapus logo lama dari bucket (best effort). */
-export async function removeStoredLogo(ctx: Ctx, path: string | null | undefined): Promise<void> {
-  if (!path) return;
-  try {
-    await ctx.db.storage.from(LOGO_BUCKET).remove([path]);
-  } catch {
-    // abaikan kegagalan penghapusan berkas lama
-  }
 }
 

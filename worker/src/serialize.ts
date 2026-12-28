@@ -52,6 +52,23 @@ export function serializeClassroom(c: ClassRow, homeroomTeacher?: { name: string
   };
 }
 
+export function photoVersion(path: string | null | undefined): string {
+  if (!path) return '';
+  const base = path.split('/').pop() ?? '';
+  const stem = base.split('.')[0] ?? '';
+  return stem || '1';
+}
+
+export function resolveEntityPhotoUrl(
+  target: 'teachers' | 'students',
+  id: number | string,
+  path: string | null | undefined,
+): string | null {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `/photos/${target}/${id}?v=${encodeURIComponent(photoVersion(path))}`;
+}
+
 export function serializeTeacher(t: TeacherRow, includeQrToken = true) {
   return {
     id: Number(t.id),
@@ -61,6 +78,7 @@ export function serializeTeacher(t: TeacherRow, includeQrToken = true) {
     position: teacherPositionLabel(t),
     additionalTasks: parseAdditionalTasks(t.additional_tasks),
     phone: t.phone ?? '',
+    photoUrl: resolveEntityPhotoUrl('teachers', t.id, t.photo_path),
     qrToken: includeQrToken ? t.qr_token : '',
     isActive: Boolean(t.is_active),
   };
@@ -75,6 +93,7 @@ export function serializeStudent(s: StudentRow, includeQrToken = true) {
     gender: s.gender,
     classId: Number(s.class_id),
     parentPhone: s.parent_phone ?? '',
+    photoUrl: resolveEntityPhotoUrl('students', s.id, s.photo_path),
     qrToken: includeQrToken ? s.qr_token : '',
     isActive: Boolean(s.is_active),
   };

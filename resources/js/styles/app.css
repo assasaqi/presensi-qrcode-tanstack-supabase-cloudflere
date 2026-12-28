@@ -70,12 +70,11 @@
   }
 
   .mono {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
   }
 
   @supports not (font-size-adjust: from-font) {
-    .mono,
     code {
       font-size: 0.92em;
       line-height: 1.55;
@@ -1739,22 +1738,22 @@
   }
 
   @media (max-width: 48em) {
-    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table) tbody td:first-child,
-    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table) tbody th:first-child,
-    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table) thead th:first-child {
+    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table):not(.picket-data-table) tbody td:first-child,
+    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table):not(.picket-data-table) tbody th:first-child,
+    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table):not(.picket-data-table) thead th:first-child {
       position: sticky;
       inset-inline-start: 0;
       background: var(--bg-surface);
       z-index: 1;
     }
 
-    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table) thead th:first-child {
+    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table):not(.picket-data-table) thead th:first-child {
       z-index: 3;
       background: var(--bg-subtle);
     }
 
-    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table) tbody tr:hover td:first-child,
-    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table) tbody tr:hover th:first-child {
+    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table):not(.picket-data-table) tbody tr:hover td:first-child,
+    .table-wrapper > table:not(.report-matrix-table):not(.schedule-grid-table):not(.picket-data-table) tbody tr:hover th:first-child {
       background: var(--bg-subtle);
     }
   }
@@ -3097,6 +3096,153 @@
     margin-block-start: auto;
   }
 
+  .photo-input-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-inline-size: 0;
+  }
+
+  .photo-input-row .control-input {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .photo-upload-trigger,
+  .photo-remove-trigger {
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+  }
+
+  .photo-remove-trigger {
+    inline-size: 2.6rem;
+    padding-inline: 0;
+    color: var(--err-fg);
+    border-color: var(--border);
+  }
+
+  .photo-remove-trigger:hover:not(:disabled) {
+    background: var(--err-tint);
+    border-color: var(--err-fg);
+  }
+
+  .col-photo-cell {
+    padding-block: 0.45rem;
+  }
+
+  .entity-avatar {
+    display: inline-block;
+    vertical-align: middle;
+    inline-size: 2.15rem;
+    block-size: 2.15rem;
+    border-radius: var(--radius-xs);
+    object-fit: cover;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+  }
+
+  .entity-avatar-empty {
+    display: inline-grid;
+    place-items: center;
+    color: var(--ink-muted);
+  }
+
+  .teacher-pass-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-inline-size: 0;
+  }
+
+  .teacher-pass-value,
+  .teacher-pass-mask {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  .teacher-pass-mask {
+    color: var(--ink-muted);
+  }
+
+  .teacher-pass-toggle {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-secondary);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
+
+  .teacher-pass-toggle:hover:not(:disabled) {
+    background: var(--bg-subtle);
+    border-color: var(--border);
+    color: var(--ink-primary);
+  }
+
+  .teacher-pass-toggle:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
+  }
+
+  .teacher-pass-toggle:disabled {
+    opacity: 0.5;
+    cursor: progress;
+  }
+
+  .teacher-pass-reset-link {
+    border: 0;
+    padding: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.78rem;
+    color: var(--brand);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+
+  .teacher-pass-reset-link:hover {
+    color: var(--ink-primary);
+  }
+
+  .pass-input-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  .pass-input-wrap .control-input {
+    inline-size: 100%;
+    padding-inline-end: 2.5rem;
+  }
+
+  .pass-input-eye {
+    position: absolute;
+    inset-inline-end: 0.4rem;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 1.9rem;
+    block-size: 1.9rem;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--ink-secondary);
+    cursor: pointer;
+  }
+
+  .pass-input-eye:hover {
+    color: var(--ink-primary);
+    background: var(--bg-subtle);
+  }
+
   .school-profile-body {
     display: flex;
     flex-direction: column;
@@ -4341,15 +4487,20 @@
 
   .picket-teacher-cell {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 0.3rem 0.4rem;
-    min-inline-size: 0;
+    gap: 0.35rem;
+    min-inline-size: max-content;
+    white-space: nowrap;
   }
 
   .table-wrapper > table.picket-data-table .col-nama-guru,
-  .table-wrapper > table.picket-data-table .col-kegiatan,
   .table-wrapper > table.picket-data-table .col-nama-guru .col-equal-text {
+    white-space: nowrap;
+    max-inline-size: none;
+  }
+
+  .table-wrapper > table.picket-data-table .col-kegiatan {
     white-space: normal;
     word-break: normal;
     overflow-wrap: break-word;
@@ -4359,6 +4510,17 @@
   .table-wrapper > table.picket-data-table .picket-time-cell {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  .picket-jam-list,
+  .picket-teachers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .table-wrapper > table.picket-data-table tr.picket-empty-day-row td {
+    color: var(--ink-muted);
   }
 
   .picket-kegiatan-tags {
@@ -4387,6 +4549,12 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.4rem;
+  }
+
+  .picket-teacher-checkbox-grid {
+    max-block-size: 13.5rem;
+    overflow-y: auto;
+    padding-inline-end: 0.15rem;
   }
 
   .picket-kegiatan-pill {
@@ -6228,11 +6396,10 @@
   }
 
   .table-wrapper > table.picket-data-table thead th:nth-child(1) { inline-size: 6% !important; }
-  .table-wrapper > table.picket-data-table thead th:nth-child(2) { inline-size: 11% !important; }
-  .table-wrapper > table.picket-data-table thead th:nth-child(3),
-  .table-wrapper > table.picket-data-table thead th:nth-child(4) { inline-size: 12% !important; }
-  .table-wrapper > table.picket-data-table thead th:nth-child(5) { inline-size: 30% !important; }
-  .table-wrapper > table.picket-data-table thead th:nth-child(6) { inline-size: 29% !important; }
+  .table-wrapper > table.picket-data-table thead th:nth-child(2) { inline-size: 12% !important; }
+  .table-wrapper > table.picket-data-table thead th:nth-child(3) { inline-size: 18% !important; }
+  .table-wrapper > table.picket-data-table thead th:nth-child(4) { inline-size: 32% !important; }
+  .table-wrapper > table.picket-data-table thead th:nth-child(5) { inline-size: 32% !important; }
 
   .table-wrapper > table.picket-data-table .picket-day-label {
     white-space: normal;

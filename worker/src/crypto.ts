@@ -107,3 +107,39 @@ export async function verifySecret(secret: string, stored: string | null | undef
     return false;
   }
 }
+
+async function deriveAesKey(secret: string): Promise<CryptoKey> {
+  const keyHash = await crypto.subtle.digest('SHA-256', utf8(`presensiqr-cred-v1:${secret || 'local'}`) as BufferSource);
+  return crypto.subtle.importKey('raw', keyHash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+/** Enkripsi rahasia dengan AES-256-GCM agar hanya bisa dibaca server admin. */
+export async function encryptCredential(plaintext: string, secret: string): Promise<string> {
+  const iv = randomBytes(12);
+  const key = await deriveAesKey(secret);
+  const encrypted = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: iv as BufferSource },
+    key,
+    utf8(plaintext) as BufferSource,
+  );
+  return `aesgcm$${toBase64(iv)}$${toBase64(new Uint8Array(encrypted))}`;
+}
+
+export async function decryptCredential(ciphertext: string | null | undefined, secret: string): Promise<string | null> {
+  if (!ciphertext) return null;
+  const parts = ciphertext.split('$');
+  if (parts.length !== 3 || parts[0] !== 'aesgcm') return null;
+  try {
+    const iv = fromBase64(parts[1]);
+    const payload = fromBase64(parts[2]);
+    const key = await deriveAesKey(secret);
+    const decrypted = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: iv as BufferSource },
+      key,
+      payload as BufferSource,
+    );
+    return fromUtf8(new Uint8Array(decrypted));
+  } catch {
+    return null;
+  }
+}

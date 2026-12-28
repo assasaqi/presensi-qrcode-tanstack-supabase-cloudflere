@@ -23,6 +23,7 @@ import { Head, usePage } from '../lib/navigation';
 import { queryClient } from '../lib/queryClient';
 import { usePicketLocation } from '../services/geolocation';
 import { getJson, HttpStatusError, postJson } from '../services/http';
+import { createQrHoldState, evaluateQrCameraFrame } from '../services/qrHoldGuard';
 import { playScanSound, unlockScanAudio } from '../services/sound';
 import { primeScanSpeech, speakScanFeedback, stopScanSpeech, unlockScanSpeech } from '../services/speech';
 import {
@@ -87,7 +88,7 @@ export default function KioskPage() {
   const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
   const scanningRef = useRef(false);
   const mutedRef = useRef(false);
-  const lastDecodedRef = useRef<{ token: string; at: number }>({ token: '', at: 0 });
+  const lastDecodedRef = useRef(createQrHoldState());
   const feedbackTimerRef = useRef<number | null>(null);
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
   const wedgeBufferRef = useRef<{ text: string; lastKeyAt: number }>({ text: '', lastKeyAt: 0 });
@@ -302,6 +303,7 @@ export default function KioskPage() {
     }
 
     let cancelled = false;
+    lastDecodedRef.current = createQrHoldState();
     setCameraError(null);
     setCameraReady(false);
 
@@ -314,17 +316,15 @@ export default function KioskPage() {
           { facingMode },
           { fps: 10 },
           (decodedText) => {
-            const cleaned = decodedText.trim();
-            const now = Date.now();
-            if (
-              !cleaned ||
-              scanningRef.current ||
-              (lastDecodedRef.current.token === cleaned && now - lastDecodedRef.current.at < 2000)
-            ) {
-              return;
-            }
-            lastDecodedRef.current = { token: cleaned, at: now };
-            void submitQrTokenRef.current(cleaned);
+            const evaluation = evaluateQrCameraFrame(
+              lastDecodedRef.current,
+              decodedText,
+              Date.now(),
+              scanningRef.current,
+            );
+            lastDecodedRef.current = evaluation.nextState;
+            if (!evaluation.accept) return;
+            void submitQrTokenRef.current(evaluation.token);
           },
           () => {
             // ignore frame decode misses

@@ -2,15 +2,15 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.4.0',
-  releasedAt: '27 Desember 2026',
+  version: '2.5.0',
+  releasedAt: '28 Desember 2026',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Matriks PDF Rekap Bulanan guru menampilkan seluruh guru aktif sekaligus tanpa perlu menandai baris',
-    'Jadwal mengajar terintegrasi otomatis dengan hari operasional dan aturan jam masuk/pulang di Pengaturan',
-    'Kolom teks panjang pada seluruh tabel dibatasi rapi maksimal 2 baris, tab Pengaturan diberi border, dan status/tugas tampil bersih tanpa latar belakang',
-    'Penyeragaman istilah "Keterangan" di seluruh laporan, modal, validasi, serta file ekspor PDF dan Excel',
+    'Unggah foto guru, siswa, dan logo sekolah dengan kompresi otomatis, input URL, kolom Foto persegi, serta hapus foto lama otomatis',
+    'Kolom Pass di Data Guru dengan tombol Lihat/Sembunyikan Pass terenkripsi dan fitur Reset Pass di menu Aksi',
+    'Tabel Jadwal Piket menampilkan seluruh hari operasional beserta jamnya, centang banyak guru per hari, dan penggabungan nama dalam satu baris per guru',
+    'Penyeragaman font seluruh halaman, pemisahan daftar akun khusus admin di Pengaturan, penyembunyian menu Rekap Jadwal Mengajar di sidebar, dan penahan pemindaian ganda QR Kiosk',
   ],
 } as const;
 

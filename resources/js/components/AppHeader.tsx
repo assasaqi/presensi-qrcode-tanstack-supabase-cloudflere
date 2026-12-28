@@ -142,15 +142,7 @@ function useNavModel() {
     href: '/teaching-schedules',
     label: 'Jadwal Mengajar',
     icon: <CalendarCheck size={18} className="icon-pink" aria-hidden="true" />,
-    isActive: (path) => path === '/teaching-schedules',
-  };
-
-  const scheduleRecapSubItem: SubNavItem = {
-    id: 'master-schedule-recap',
-    href: '/teaching-schedules/recap',
-    label: 'Rekap Jadwal Mengajar',
-    icon: <ChartBar size={18} className="icon-pink" aria-hidden="true" />,
-    isActive: (path) => path === '/teaching-schedules/recap',
+    isActive: (path) => path.startsWith('/teaching-schedules'),
   };
 
   const picketSubItem: SubNavItem = {
@@ -192,9 +184,9 @@ function useNavModel() {
       : [];
 
   const scheduleSubItems: SubNavItem[] = isAdmin || isWakaKurikulum
-    ? [scheduleSubItem, scheduleRecapSubItem, picketSubItem]
+    ? [scheduleSubItem, picketSubItem]
     : isPiket || isKepalaMadrasah
-      ? [scheduleRecapSubItem, picketSubItem]
+      ? [picketSubItem]
       : [];
 
   const allNavItems: NavItem[] = [

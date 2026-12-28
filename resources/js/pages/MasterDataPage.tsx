@@ -5,19 +5,25 @@ import {
   CaretRight,
   CheckCircle,
   DownloadSimple,
+  Eye,
+  EyeSlash,
   FilePdf,
+  LockKey,
   PencilSimple,
   Plus,
   Prohibit,
   Trash,
   UploadSimple,
+  User,
   UserPlus,
 } from '@phosphor-icons/react';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { NativeDialog } from '../components/NativeDialog';
+import { PhotoUploadField } from '../components/PhotoUploadField';
 import { QrCodeImage } from '../components/QrCodeImage';
 import { RowActionMenu } from '../components/RowActionMenu';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
+import { apiRequest } from '../lib/api';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { downloadQrCardImage } from '../services/qrCardCanvas';
 import {
@@ -157,6 +163,27 @@ function formatNumericClassLevel(raw: string): string {
   return ROMAN_CLASS_LEVEL_MAP[clean] ?? raw.trim();
 }
 
+function renderEntityPhotoCell(photoUrl: string | null | undefined, name: string) {
+  return (
+    <td className="col-num-center col-photo-cell">
+      {photoUrl ? (
+        <img className="entity-avatar" src={photoUrl} alt={`Foto ${name}`} />
+      ) : (
+        <span className="entity-avatar entity-avatar-empty" aria-hidden="true">
+          <User size={15} />
+        </span>
+      )}
+    </td>
+  );
+}
+
+function generateReadablePassword(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
+}
+
 export default function MasterDataPage() {
   const { props } = usePage<MasterDataProps>();
   const { mutate } = useAppNavigation();
@@ -209,6 +236,9 @@ export default function MasterDataPage() {
     gender: 'L' as 'L' | 'P',
     class_id: classes[0]?.id ? String(classes[0].id) : '',
     parent_phone: '',
+    photo: null as File | null,
+    photo_url: '',
+    remove_photo: false,
   });
 
   const [teacherModalOpen, setTeacherModalOpen] = useState(false);
@@ -223,6 +253,9 @@ export default function MasterDataPage() {
     position: 'Guru Mata Pelajaran',
     additional_tasks: [] as string[],
     phone: '',
+    photo: null as File | null,
+    photo_url: '',
+    remove_photo: false,
   });
 
   const [accountModalTeacher, setAccountModalTeacher] = useState<Teacher | null>(null);
@@ -230,6 +263,14 @@ export default function MasterDataPage() {
     role: 'guru' as 'guru' | 'wali_kelas',
     password: '',
     kiosk_pin: '',
+  });
+  const [revealedPasswords, setRevealedPasswords] = useState<Record<number, string | null>>({});
+  const [visiblePassIds, setVisiblePassIds] = useState<Record<number, boolean>>({});
+  const [loadingPassIds, setLoadingPassIds] = useState<Record<number, boolean>>({});
+  const [resetModalTeacher, setResetModalTeacher] = useState<Teacher | null>(null);
+  const [showResetInputPass, setShowResetInputPass] = useState(false);
+  const teacherResetPassForm = useForm({
+    password: '',
   });
 
   const [classModalOpen, setClassModalOpen] = useState(false);
@@ -335,24 +376,32 @@ export default function MasterDataPage() {
 
   const openStudentCreate = () => {
     setEditingStudent(null);
+    studentForm.clearErrors();
     studentForm.setData({
       nisn: '',
       name: '',
       gender: 'L',
       class_id: classes[0]?.id ? String(classes[0].id) : '',
       parent_phone: '',
+      photo: null,
+      photo_url: '',
+      remove_photo: false,
     });
     setStudentModalOpen(true);
   };
 
   const openStudentEdit = (s: Student) => {
     setEditingStudent(s);
+    studentForm.clearErrors();
     studentForm.setData({
       nisn: s.nisn,
       name: s.name,
       gender: s.gender,
       class_id: String(s.classId),
       parent_phone: s.parentPhone,
+      photo: null,
+      photo_url: s.photoUrl && /^https?:\/\//i.test(s.photoUrl) ? s.photoUrl : '',
+      remove_photo: false,
     });
     setStudentModalOpen(true);
   };
@@ -384,6 +433,9 @@ export default function MasterDataPage() {
       position: 'Guru Mata Pelajaran',
       additional_tasks: [],
       phone: '',
+      photo: null,
+      photo_url: '',
+      remove_photo: false,
     });
     setTeacherModalOpen(true);
   };
@@ -400,6 +452,9 @@ export default function MasterDataPage() {
       position: t.position,
       additional_tasks: [...(t.additionalTasks ?? [])],
       phone: t.phone,
+      photo: null,
+      photo_url: t.photoUrl && /^https?:\/\//i.test(t.photoUrl) ? t.photoUrl : '',
+      remove_photo: false,
     });
     setTeacherModalOpen(true);
   };
@@ -426,9 +481,58 @@ export default function MasterDataPage() {
   const submitTeacherAccount = (e: FormEvent) => {
     e.preventDefault();
     if (!accountModalTeacher) return;
-    teacherAccountForm.post(`/teachers/${accountModalTeacher.id}/account`, {
+    const targetId = accountModalTeacher.id;
+    const nextPassword = teacherAccountForm.data.password;
+    teacherAccountForm.post(`/teachers/${targetId}/account`, {
       preserveScroll: true,
-      onSuccess: () => setAccountModalTeacher(null),
+      onSuccess: () => {
+        setRevealedPasswords((prev) => ({ ...prev, [targetId]: nextPassword }));
+        setAccountModalTeacher(null);
+      },
+    });
+  };
+
+  const toggleTeacherPassVisibility = async (teacherId: number) => {
+    if (visiblePassIds[teacherId]) {
+      setVisiblePassIds((prev) => ({ ...prev, [teacherId]: false }));
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(revealedPasswords, teacherId)) {
+      setVisiblePassIds((prev) => ({ ...prev, [teacherId]: true }));
+      return;
+    }
+    setLoadingPassIds((prev) => ({ ...prev, [teacherId]: true }));
+    try {
+      const res = await apiRequest<{ ok: boolean; password: string | null }>(
+        `/api/teachers/${teacherId}/password`,
+      );
+      setRevealedPasswords((prev) => ({ ...prev, [teacherId]: res.password ?? null }));
+      setVisiblePassIds((prev) => ({ ...prev, [teacherId]: true }));
+    } catch {
+      // Error flash ditangani oleh apiRequest
+    } finally {
+      setLoadingPassIds((prev) => ({ ...prev, [teacherId]: false }));
+    }
+  };
+
+  const openTeacherResetPasswordModal = (t: Teacher) => {
+    setResetModalTeacher(t);
+    setShowResetInputPass(false);
+    teacherResetPassForm.clearErrors();
+    teacherResetPassForm.setData({ password: '' });
+  };
+
+  const submitTeacherResetPassword = (e: FormEvent) => {
+    e.preventDefault();
+    if (!resetModalTeacher) return;
+    const targetId = resetModalTeacher.id;
+    const nextPassword = teacherResetPassForm.data.password;
+    teacherResetPassForm.post(`/teachers/${targetId}/reset-password`, {
+      preserveScroll: true,
+      onSuccess: () => {
+        setRevealedPasswords((prev) => ({ ...prev, [targetId]: nextPassword }));
+        setResetModalTeacher(null);
+      },
     });
   };
 
@@ -773,6 +877,7 @@ export default function MasterDataPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
+                    <th scope="col" className="col-num-center" style={{ inlineSize: '4.25rem' }}>Foto</th>
                     <SortableTh label="Nama" sortKey="name" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem', maxInlineSize: '14rem' }} />
                     <SortableTh label="NISN" sortKey="nisn" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
                     <SortableTh label="Jenis Kelamin" sortKey="gender" sort={studentSort} onToggle={(k) => setStudentSort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '7.5rem' }} />
@@ -784,7 +889,7 @@ export default function MasterDataPage() {
                 <tbody>
                   {pagedStudents.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', padding: '1.5rem' }}>
+                      <td colSpan={8} style={{ textAlign: 'center', padding: '1.5rem' }}>
                         Belum ada data siswa yang cocok.
                       </td>
                     </tr>
@@ -792,6 +897,7 @@ export default function MasterDataPage() {
                     pagedStudents.map((s, idx) => (
                       <tr key={s.id}>
                         <td className="num">{(pageIndex - 1) * PAGE_SIZE + idx + 1}</td>
+                        {renderEntityPhotoCell(s.photoUrl, s.name)}
                         <td className="cell-wrap" style={{ fontWeight: 600 }}>
                           <span className="cell-two-lines" title={s.name}>{s.name}</span>
                         </td>
@@ -915,10 +1021,12 @@ export default function MasterDataPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
+                    <th scope="col" className="col-num-center" style={{ inlineSize: '4.25rem' }}>Foto</th>
                     <SortableTh label="Nama" sortKey="name" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem', maxInlineSize: '13rem' }} />
                     <SortableTh label="PegID" sortKey="pegId" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
                     <SortableTh label="Jabatan" sortKey="position" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem', maxInlineSize: '13rem' }} />
                     <SortableTh label="Tugas Tambahan" sortKey="tasks" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '9.5rem', maxInlineSize: '13rem' }} />
+                    {!isWakaOnly && <th scope="col" style={{ minInlineSize: '9.5rem' }}>Pass</th>}
                     <SortableTh label="Status" sortKey="status" sort={teacherSort} onToggle={(k) => setTeacherSort((s) => nextSort(s, k))} style={{ minInlineSize: '5.5rem' }} />
                     <th scope="col" className="col-num-right" style={{ whiteSpace: 'nowrap', minInlineSize: '6rem' }}>Aksi</th>
                   </tr>
@@ -926,7 +1034,7 @@ export default function MasterDataPage() {
                 <tbody>
                   {pagedTeachers.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', padding: '1.5rem' }}>
+                      <td colSpan={isWakaOnly ? 8 : 9} style={{ textAlign: 'center', padding: '1.5rem' }}>
                         Belum ada data guru yang cocok.
                       </td>
                     </tr>
@@ -937,6 +1045,7 @@ export default function MasterDataPage() {
                       return (
                       <tr key={t.id}>
                         <td className="num">{(pageIndex - 1) * PAGE_SIZE + idx + 1}</td>
+                        {renderEntityPhotoCell(t.photoUrl, t.name)}
                         <td className="cell-wrap" style={{ fontWeight: 600 }}>
                           <span className="cell-two-lines" title={t.name}>{t.name}</span>
                         </td>
@@ -953,6 +1062,48 @@ export default function MasterDataPage() {
                             <span className="cell-sub">-</span>
                           )}
                         </td>
+                        {!isWakaOnly && (
+                          <td>
+                            {hasAccount ? (
+                              <div className="teacher-pass-cell">
+                                {visiblePassIds[t.id] ? (
+                                  revealedPasswords[t.id] ? (
+                                    <span className="teacher-pass-value">{revealedPasswords[t.id]}</span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="teacher-pass-reset-link"
+                                      title="Password akun lama belum tersimpan dalam format lihat. Klik untuk Reset Pass."
+                                      onClick={() => openTeacherResetPasswordModal(t)}
+                                    >
+                                      Perlu reset
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="teacher-pass-mask" aria-label="Password tersembunyi">
+                                    ••••••••
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  className="teacher-pass-toggle"
+                                  disabled={Boolean(loadingPassIds[t.id])}
+                                  aria-label={visiblePassIds[t.id] ? `Sembunyikan pass ${t.name}` : `Lihat pass ${t.name}`}
+                                  title={visiblePassIds[t.id] ? 'Sembunyikan pass' : 'Lihat pass'}
+                                  onClick={() => void toggleTeacherPassVisibility(t.id)}
+                                >
+                                  {visiblePassIds[t.id] ? (
+                                    <EyeSlash size={15} aria-hidden="true" />
+                                  ) : (
+                                    <Eye size={15} aria-hidden="true" />
+                                  )}
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="cell-sub">-</span>
+                            )}
+                          </td>
+                        )}
                         <td>
                           <span className={`status-text ${t.isActive ? 'is-ok' : 'is-err'}`}>
                             {t.isActive ? 'Aktif' : 'Nonaktif'}
@@ -978,6 +1129,18 @@ export default function MasterDataPage() {
                                       iconOnly: true,
                                       icon: <UserPlus size={14} aria-hidden="true" />,
                                       onClick: () => openTeacherAccountModal(t),
+                                    },
+                                  ]
+                                : []),
+                              ...(!isWakaOnly && hasAccount
+                                ? [
+                                    {
+                                      key: 'reset-pass',
+                                      label: 'Reset Pass',
+                                      title: 'Reset password akun guru ini',
+                                      iconOnly: true,
+                                      icon: <LockKey size={14} aria-hidden="true" />,
+                                      onClick: () => openTeacherResetPasswordModal(t),
                                     },
                                   ]
                                 : []),
@@ -1384,6 +1547,18 @@ export default function MasterDataPage() {
                 />
               </div>
             </div>
+            <PhotoUploadField
+              label="Foto Siswa"
+              currentUrl={editingStudent?.photoUrl ?? null}
+              file={studentForm.data.photo}
+              photoUrl={studentForm.data.photo_url}
+              removed={studentForm.data.remove_photo}
+              disabled={studentForm.processing}
+              error={studentForm.errors.photo}
+              onChange={({ file, photoUrl, removed }) =>
+                studentForm.setData({ photo: file, photo_url: photoUrl, remove_photo: removed })
+              }
+            />
           </div>
           <div className="dialog-footer dialog-footer-inline">
             <button type="button" className="btn" onClick={() => setStudentModalOpen(false)}>Batal</button>
@@ -1454,6 +1629,18 @@ export default function MasterDataPage() {
                     onChange={(e) => teacherForm.setData('phone', e.target.value)}
                   />
                 </div>
+                <PhotoUploadField
+                  label="Foto Guru"
+                  currentUrl={editingTeacher?.photoUrl ?? null}
+                  file={teacherForm.data.photo}
+                  photoUrl={teacherForm.data.photo_url}
+                  removed={teacherForm.data.remove_photo}
+                  disabled={teacherForm.processing}
+                  error={teacherForm.errors.photo}
+                  onChange={({ file, photoUrl, removed }) =>
+                    teacherForm.setData({ photo: file, photo_url: photoUrl, remove_photo: removed })
+                  }
+                />
               </>
             )}
 
@@ -1671,6 +1858,72 @@ export default function MasterDataPage() {
             <button type="button" className="btn" onClick={() => setAccountModalTeacher(null)}>Batal</button>
             <button type="submit" className="btn btn-primary" disabled={teacherAccountForm.processing}>
               <span>{teacherAccountForm.processing ? 'Membuat...' : 'Buat Akun'}</span>
+            </button>
+          </div>
+        </form>
+      </NativeDialog>
+
+      <NativeDialog
+        open={resetModalTeacher !== null}
+        onClose={() => setResetModalTeacher(null)}
+        title={resetModalTeacher ? `Reset Pass — ${resetModalTeacher.name}` : 'Reset Pass Guru'}
+      >
+        <form onSubmit={submitTeacherResetPassword}>
+          <div className="form-stack">
+            <div className="field">
+              <label htmlFor="trp-username">Nama Pengguna (PegID / NUPTK)</label>
+              <input
+                id="trp-username"
+                type="text"
+                className="control-input mono"
+                value={resetModalTeacher ? resetModalTeacher.nip || resetModalTeacher.nuptk || '' : ''}
+                readOnly
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="trp-pass">Password Baru (min. 6 karakter)</label>
+              <div className="photo-input-row">
+                <div className="pass-input-wrap">
+                  <input
+                    id="trp-pass"
+                    type={showResetInputPass ? 'text' : 'password'}
+                    className="control-input"
+                    value={teacherResetPassForm.data.password}
+                    onChange={(e) => teacherResetPassForm.setData('password', e.target.value)}
+                    minLength={6}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="pass-input-eye"
+                    aria-label={showResetInputPass ? 'Sembunyikan password' : 'Lihat password'}
+                    title={showResetInputPass ? 'Sembunyikan password' : 'Lihat password'}
+                    onClick={() => setShowResetInputPass((v) => !v)}
+                  >
+                    {showResetInputPass ? <EyeSlash size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="btn photo-upload-trigger"
+                  onClick={() => {
+                    teacherResetPassForm.setData('password', generateReadablePassword());
+                    setShowResetInputPass(true);
+                  }}
+                >
+                  <md-ripple />
+                  <span>Acak</span>
+                </button>
+              </div>
+              {teacherResetPassForm.errors.password && (
+                <span className="error-msg">{teacherResetPassForm.errors.password}</span>
+              )}
+            </div>
+          </div>
+          <div className="dialog-footer dialog-footer-inline">
+            <button type="button" className="btn" onClick={() => setResetModalTeacher(null)}>Batal</button>
+            <button type="submit" className="btn btn-primary" disabled={teacherResetPassForm.processing}>
+              <span>{teacherResetPassForm.processing ? 'Menyimpan...' : 'Reset Pass'}</span>
             </button>
           </div>
         </form>

@@ -6,7 +6,8 @@ import { RowActionMenu } from '../components/RowActionMenu';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { requestCurrentPosition } from '../services/geolocation';
-import { AcademicYear, AttendanceRule, Role, SharedPageProps, Teacher, User } from '../types/attendance';
+import { compressImageFile } from '../services/imageCompression';
+import { AcademicYear, AttendanceRule, Role, SharedPageProps, User } from '../types/attendance';
 
 type SettingsTab = 'school' | 'operational' | 'users' | 'security';
 type LegacySettingsTab = 'academic-years' | 'rules' | 'holidays';
@@ -16,7 +17,6 @@ interface SettingsProps extends SharedPageProps {
   academicYears: AcademicYear[];
   rules: AttendanceRule[];
   users?: User[];
-  teachers?: Teacher[];
 }
 
 interface ConfirmState {
@@ -61,13 +61,10 @@ const ROLE_LABELS: Record<Role, string> = {
 
 const isTeacherRole = (role: Role): boolean => role === 'guru' || role === 'wali_kelas';
 
-// Username akun guru mengikuti PegID (kolom NIP di data guru), atau NUPTK bila PegID kosong.
-const teacherPegId = (teacher: Teacher): string => (teacher.nip || teacher.nuptk || '').trim();
-
 export default function SettingsPage() {
   const { props } = usePage<SettingsProps>();
   const { navigate, mutate } = useAppNavigation();
-  const { auth, schoolSetting, initialTab, academicYears, rules, users = [], teachers = [] } = props;
+  const { auth, schoolSetting, initialTab, academicYears, rules, users = [] } = props;
 
   const [tab, setTab] = useState<SettingsTab>(() => normalizeTab(initialTab || 'school'));
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
@@ -77,6 +74,7 @@ export default function SettingsPage() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoClientError, setLogoClientError] = useState<string | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [yearSort, setYearSort] = useState<SortState<'name' | 'semester' | 'period' | 'status'>>(null);
@@ -124,9 +122,14 @@ export default function SettingsPage() {
     [rules, ruleSort],
   );
 
+  const adminUsers = useMemo(
+    () => users.filter((u) => !isTeacherRole(u.role)),
+    [users],
+  );
+
   const sortedUsers = useMemo(
     () =>
-      sortRows(users, userSort, (u, key) => {
+      sortRows(adminUsers, userSort, (u, key) => {
         switch (key) {
           case 'name':
             return u.name;
@@ -140,7 +143,7 @@ export default function SettingsPage() {
             return u.isActive ? 'Aktif' : 'Nonaktif';
         }
       }),
-    [users, userSort],
+    [adminUsers, userSort],
   );
   const ruleSavedRef = useRef(false);
 
@@ -254,15 +257,6 @@ export default function SettingsPage() {
     kiosk_pin: '',
   });
 
-  const userNeedsTeacher = isTeacherRole(userForm.data.role);
-  const selectedTeacher = teachers.find((t) => String(t.id) === userForm.data.teacher_id) ?? null;
-  const selectedTeacherPegId = selectedTeacher ? teacherPegId(selectedTeacher) : '';
-  const linkedTeacherIds = new Set(
-    users
-      .filter((u) => u.id !== editingUser?.id && u.teacherId != null)
-      .map((u) => Number(u.teacherId)),
-  );
-
   const toggleDay = (dayId: number) => {
     const exists = operationalForm.data.operational_days.includes(dayId);
     const next = exists
@@ -273,22 +267,36 @@ export default function SettingsPage() {
     }
   };
 
-  const handleLogoUpload = (input: HTMLInputElement) => {
+  const handleLogoUpload = async (input: HTMLInputElement) => {
     const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
+
     setUploadingLogo(true);
-    void mutate(
-      'POST',
-      '/settings/school/logo',
-      { logo: file },
-      {
-        forceFormData: true,
-        onFinish: () => {
-          setUploadingLogo(false);
-          input.value = '';
+    setLogoClientError(null);
+    try {
+      const targetMime = file.type.toLowerCase() === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+      const compressed = await compressImageFile(file, {
+        maxDimension: 720,
+        maxBytes: 350 * 1024,
+        mimeType: targetMime,
+        fallbackMimeType: 'image/jpeg',
+      });
+      await mutate(
+        'POST',
+        '/settings/school/logo',
+        { logo: compressed.file },
+        {
+          forceFormData: true,
+          onFinish: () => {
+            setUploadingLogo(false);
+          },
         },
-      },
-    );
+      );
+    } catch (err) {
+      setLogoClientError(err instanceof Error ? err.message : 'Gagal memproses logo.');
+      setUploadingLogo(false);
+    }
   };
 
   const openRuleCreate = () => {
@@ -342,44 +350,17 @@ export default function SettingsPage() {
   };
 
   const openUserEdit = (u: User) => {
-    const linkedTeacher =
-      isTeacherRole(u.role) && u.teacherId
-        ? teachers.find((t) => t.id === Number(u.teacherId)) ?? null
-        : null;
     setEditingUser(u);
     userForm.clearErrors();
     userForm.setData({
-      name: linkedTeacher ? linkedTeacher.name : u.name,
-      username: linkedTeacher ? teacherPegId(linkedTeacher) : u.username,
+      name: u.name,
+      username: u.username,
       role: u.role,
-      teacher_id: u.teacherId ? String(u.teacherId) : '',
+      teacher_id: '',
       password: '',
       kiosk_pin: '',
     });
     setUserModalOpen(true);
-  };
-
-  const handleUserRoleChange = (nextRole: Role) => {
-    const wasTeacher = isTeacherRole(userForm.data.role);
-    const willTeacher = isTeacherRole(nextRole);
-
-    userForm.setData({
-      ...userForm.data,
-      role: nextRole,
-      teacher_id: '',
-      name: willTeacher || wasTeacher ? '' : userForm.data.name,
-      username: willTeacher || wasTeacher ? '' : userForm.data.username,
-    });
-  };
-
-  const handleUserTeacherChange = (teacherId: string) => {
-    const teacher = teachers.find((t) => String(t.id) === teacherId) ?? null;
-    userForm.setData({
-      ...userForm.data,
-      teacher_id: teacherId,
-      name: teacher ? teacher.name : '',
-      username: teacher ? teacherPegId(teacher) : '',
-    });
   };
 
   const submitProfile = (e: FormEvent) => {
@@ -558,7 +539,9 @@ export default function SettingsPage() {
                 )}
               </div>
               <div className="cell-sub">Format PNG, JPG, atau WebP maksimal 2 MB</div>
-              {props.errors?.logo && <div className="error-msg">{props.errors.logo}</div>}
+              {(logoClientError || props.errors?.logo) && (
+                <div className="error-msg">{logoClientError || props.errors?.logo}</div>
+              )}
 
               <div className="school-profile-media-actions">
                 <input
@@ -566,7 +549,7 @@ export default function SettingsPage() {
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   className="visually-hidden"
-                  onChange={(e) => handleLogoUpload(e.currentTarget)}
+                  onChange={(e) => void handleLogoUpload(e.currentTarget)}
                 />
                 <button
                   type="button"
@@ -833,7 +816,7 @@ export default function SettingsPage() {
             <div className="panel-table-head">
               <div>
                 <h2 className="panel-table-title">Akun Pengguna &amp; PIN Pemindai QR</h2>
-                <div className="panel-table-meta">Kelola akun Super Admin, Petugas Piket, Wali Kelas, dan PIN keluar Pemindai QR</div>
+                <div className="panel-table-meta">Kelola akun Super Admin, Petugas Piket, Kepala Madrasah, dan PIN keluar Pemindai QR</div>
               </div>
               <button type="button" className="btn btn-primary" onClick={openUserCreate}>
                 <md-ripple />
@@ -855,7 +838,14 @@ export default function SettingsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedUsers.map((u, idx) => {
+                  {sortedUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ textAlign: 'center', padding: '1.5rem' }}>
+                        Belum ada akun admin yang terdaftar.
+                      </td>
+                    </tr>
+                  ) : (
+                    sortedUsers.map((u, idx) => {
                     const isSelf = auth.user?.id === u.id;
                     return (
                       <tr key={u.id}>
@@ -922,7 +912,8 @@ export default function SettingsPage() {
                         </td>
                       </tr>
                     );
-                  })}
+                  })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1100,60 +1091,26 @@ export default function SettingsPage() {
                   className="control-input"
                   value={userForm.data.role}
                   disabled={editingUser !== null && editingUser.id === auth.user?.id}
-                  onChange={(e) => handleUserRoleChange(e.target.value as Role)}
+                  onChange={(e) => userForm.setData('role', e.target.value as Role)}
                 >
                   <option value="admin">Super Admin</option>
                   <option value="piket">Petugas Piket</option>
                   <option value="kepala_madrasah">Kepala Madrasah</option>
-                  <option value="wali_kelas">Wali Kelas</option>
-                  <option value="guru">Guru</option>
                 </select>
               </div>
 
-              {userNeedsTeacher ? (
-                <div className="field">
-                  <label htmlFor="usr-teacher">Data Guru</label>
-                  <select
-                    id="usr-teacher"
-                    className="control-input"
-                    value={userForm.data.teacher_id}
-                    onChange={(e) => handleUserTeacherChange(e.target.value)}
-                    required
-                  >
-                    <option value="">-- Pilih Guru dari Data Master --</option>
-                    {teachers.map((t) => {
-                      const linkedElsewhere = linkedTeacherIds.has(t.id);
-                      const inactive = t.isActive === false;
-                      const identifier = t.nip || t.nuptk;
-                      return (
-                        <option
-                          key={t.id}
-                          value={String(t.id)}
-                          disabled={linkedElsewhere || (inactive && String(t.id) !== userForm.data.teacher_id)}
-                        >
-                          {t.name}
-                          {identifier ? ` — ${t.nip ? 'PegID' : 'NUPTK'} ${identifier}` : ''}
-                          {linkedElsewhere ? ' (sudah punya akun)' : inactive ? ' (nonaktif)' : ''}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  {userForm.errors.teacher_id && <span className="error-msg">{userForm.errors.teacher_id}</span>}
-                </div>
-              ) : (
-                <div className="field">
-                  <label htmlFor="usr-name">Nama Lengkap</label>
-                  <input
-                    id="usr-name"
-                    type="text"
-                    className="control-input"
-                    value={userForm.data.name}
-                    onChange={(e) => userForm.setData('name', e.target.value)}
-                    required
-                  />
-                  {userForm.errors.name && <span className="error-msg">{userForm.errors.name}</span>}
-                </div>
-              )}
+              <div className="field">
+                <label htmlFor="usr-name">Nama Lengkap</label>
+                <input
+                  id="usr-name"
+                  type="text"
+                  className="control-input"
+                  value={userForm.data.name}
+                  onChange={(e) => userForm.setData('name', e.target.value)}
+                  required
+                />
+                {userForm.errors.name && <span className="error-msg">{userForm.errors.name}</span>}
+              </div>
 
               <div className="field">
                 <label htmlFor="usr-username">Nama Pengguna</label>
@@ -1161,18 +1118,13 @@ export default function SettingsPage() {
                   id="usr-username"
                   type="text"
                   className="control-input mono"
-                  placeholder={userNeedsTeacher ? 'Terisi otomatis dari PegID guru' : 'Contoh: 50202062186002'}
+                  placeholder="Contoh: 50202062186002"
                   value={userForm.data.username}
                   onChange={(e) => userForm.setData('username', e.target.value)}
-                  readOnly={userNeedsTeacher}
                   autoComplete="off"
                   required
                 />
-                {userForm.errors.username ? (
-                  <span className="error-msg">{userForm.errors.username}</span>
-                ) : userNeedsTeacher && selectedTeacher && !selectedTeacherPegId ? (
-                  <span className="error-msg">Guru ini belum memiliki PegID di Data Master → Guru.</span>
-                ) : null}
+                {userForm.errors.username && <span className="error-msg">{userForm.errors.username}</span>}
               </div>
             </div>
 

@@ -54,14 +54,15 @@ export function getOperationalDays(
   return Array.from(merged).sort((a, b) => a - b);
 }
 
-/** Pilih aturan jam presensi siswa (khusus hari tertentu -> default harian siswa -> fallback guru). */
+/** Pilih aturan jam presensi (default siswa, atau guru bila diminta). */
 export function pickOperationalRule(
   rules: AttendanceRule[] | undefined,
   dayOfWeek?: number | null,
+  preferredTarget: 'student' | 'teacher' = 'student',
 ): AttendanceRule | null {
   if (!rules || rules.length === 0) return null;
-  const studentRules = rules.filter((r) => r.targetType === 'student');
-  const pool = studentRules.length > 0 ? studentRules : rules;
+  const targetRules = rules.filter((r) => r.targetType === preferredTarget);
+  const pool = targetRules.length > 0 ? targetRules : rules;
 
   if (dayOfWeek !== undefined && dayOfWeek !== null) {
     const specific = pool.find((r) => r.dayOfWeek === dayOfWeek);

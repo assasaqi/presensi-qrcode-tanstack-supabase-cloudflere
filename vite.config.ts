@@ -7,6 +7,7 @@ const BACKEND_GET_PREFIXES = [
   '/api/',
   '/up',
   '/school-logo',
+  '/photos/',
   '/import-template/',
   '/guru/export',
   '/reports/export',

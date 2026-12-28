@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { describe, expect, it } from 'vitest';
-import { generateShortQrToken, hashSecret, verifySecret } from './crypto';
+import { decryptCredential, encryptCredential, generateShortQrToken, hashSecret, verifySecret } from './crypto';
 
 describe('hashSecret / verifySecret', () => {
   it('hash memakai format pbkdf2$iterasi$salt$hash dan bisa diverifikasi', async () => {
@@ -33,5 +33,15 @@ describe('generateShortQrToken', () => {
     expect(studentToken).toMatch(/^STD-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/);
     expect(teacherToken.length).toBe(10);
     expect(studentToken.length).toBe(10);
+  });
+});
+
+describe('encryptCredential / decryptCredential', () => {
+  it('mengenkripsi dan mendekripsi password guru dengan kunci yang sama', async () => {
+    const enc = await encryptCredential('Guru#2026!', 'secret-key');
+    expect(enc.startsWith('aesgcm$')).toBe(true);
+    expect(await decryptCredential(enc, 'secret-key')).toBe('Guru#2026!');
+    expect(await decryptCredential(enc, 'wrong-key')).toBeNull();
+    expect(await decryptCredential('invalid-payload', 'secret-key')).toBeNull();
   });
 });

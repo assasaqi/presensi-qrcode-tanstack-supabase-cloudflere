@@ -4,12 +4,19 @@ import {
   getSetting,
   hasWakaTask,
   HttpError,
+  jsonResponse,
   parseAdditionalTasks,
   requireUser,
   type Ctx,
 } from '../context';
 import { hashSecret } from '../crypto';
-import { LOGO_BUCKET } from '../export/logo';
+import {
+  loadTeacherCredential,
+  removeStoredMedia,
+  removeTeacherCredential,
+  saveTeacherCredential,
+  uploadStoredMedia,
+} from '../export/logo';
 import { stripInactiveSuffix } from '../serialize';
 import type {
   AcademicYearRow,
@@ -35,7 +42,6 @@ import {
   timeToMinutes,
   type Data,
 } from '../validate';
-import { removeStoredLogo } from './exports';
 import { flashError, flashSuccess } from './respond';
 
 const ROLES: Role[] = ['admin', 'piket', 'wali_kelas', 'guru', 'kepala_madrasah'];
@@ -240,47 +246,20 @@ export async function uploadSchoolLogoAction(ctx: Ctx): Promise<Response> {
   const { files } = await readBody(ctx);
   const file = files['logo'];
   if (!file) failure({ logo: 'Pilih file gambar logo terlebih dahulu.' });
-  if (file.size > 2 * 1024 * 1024) failure({ logo: 'Ukuran logo maksimal 2 MB.' });
 
-  const mime = (file.type || '').toLowerCase();
-  const extFromName = (file.name.split('.').pop() ?? '').toLowerCase();
-  const allowedExt = ['png', 'jpg', 'jpeg', 'webp'];
-  const mimeToExt: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
-
-  if (mime && mime !== 'application/octet-stream' && !mime.startsWith('image/')) {
-    failure({ logo: 'Logo harus berupa berkas gambar yang valid.' });
-  }
-  if (extFromName && !allowedExt.includes(extFromName)) {
-    failure({ logo: 'Format logo hanya mendukung PNG, JPG, atau WebP (SVG ditolak).' });
-  }
-  const ext = allowedExt.includes(extFromName)
-    ? extFromName === 'jpeg'
-      ? 'jpg'
-      : extFromName
-    : mimeToExt[mime];
-  if (!ext) failure({ logo: 'Format logo hanya mendukung PNG, JPG, atau WebP (SVG ditolak).' });
-
-  const contentType = mimeToExt[mime] ? mime : ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
   const setting = await getSetting(ctx);
   const oldPath = setting.logo_path;
-  const newPath = `school/${crypto.randomUUID()}.${ext}`;
-  const bytes = new Uint8Array(await file.arrayBuffer());
-
-  const { error: uploadErr } = await ctx.db.storage.from(LOGO_BUCKET).upload(newPath, bytes, {
-    contentType,
-    upsert: false,
-  });
-  if (uploadErr) throw new Error(uploadErr.message);
+  const newPath = await uploadStoredMedia(ctx, 'school', file, 'logo', 'Logo');
 
   const { error: updateErr } = await ctx.db
     .from('school_settings')
     .update({ logo_path: newPath, updated_at: NOW() })
     .eq('id', setting.id);
   if (updateErr) {
-    await removeStoredLogo(ctx, newPath);
+    await removeStoredMedia(ctx, newPath);
     throw new Error(updateErr.message);
   }
-  if (oldPath && oldPath !== newPath) await removeStoredLogo(ctx, oldPath);
+  if (oldPath && oldPath !== newPath) await removeStoredMedia(ctx, oldPath);
 
   return flashSuccess(ctx, 'Logo sekolah berhasil diperbarui.');
 }
@@ -289,7 +268,7 @@ export async function uploadSchoolLogoAction(ctx: Ctx): Promise<Response> {
 export async function deleteSchoolLogoAction(ctx: Ctx): Promise<Response> {
   await requireUser(ctx, ['admin']);
   const setting = await getSetting(ctx);
-  if (setting.logo_path) await removeStoredLogo(ctx, setting.logo_path);
+  if (setting.logo_path) await removeStoredMedia(ctx, setting.logo_path);
   const { error } = await ctx.db
     .from('school_settings')
     .update({ logo_path: null, updated_at: NOW() })
@@ -404,6 +383,9 @@ export async function storeUserAction(ctx: Ctx): Promise<Response> {
     if ((error as { code?: string }).code === '23505') failure({ username: 'Nama pengguna sudah digunakan.' });
     throw new Error(error.message);
   }
+  if (identity.teacherId) {
+    await saveTeacherCredential(ctx, identity.teacherId, input.password);
+  }
   return flashSuccess(ctx, `Akun ${identity.name} berhasil dibuat.`);
 }
 
@@ -433,6 +415,12 @@ export async function updateUserAction(ctx: Ctx, userId: number): Promise<Respon
   if (error) {
     if ((error as { code?: string }).code === '23505') failure({ username: 'Nama pengguna sudah digunakan.' });
     throw new Error(error.message);
+  }
+  if (target.teacher_id && Number(target.teacher_id) !== identity.teacherId) {
+    await removeTeacherCredential(ctx, Number(target.teacher_id));
+  }
+  if (identity.teacherId && input.password !== '') {
+    await saveTeacherCredential(ctx, identity.teacherId, input.password);
   }
   return flashSuccess(ctx, `Akun ${identity.name} berhasil diperbarui.`);
 }
@@ -612,6 +600,7 @@ interface TeacherInput {
   name: string;
   position: string;
   additionalTasks: string[] | null;
+  tasksProvided: boolean;
   phone: string;
   isActive: boolean;
   isActiveProvided: boolean;
@@ -645,23 +634,64 @@ async function validateTeacherInput(ctx: Ctx, data: Data, ignoreId: number | nul
   }
 
   const parsedTasks = rawTasks ? parseAdditionalTasks(rawTasks) : null;
+  const tasksProvided = has(data, 'additional_tasks') || rawTasks !== null;
   return {
     nip,
     nuptk,
     name,
     position,
     additionalTasks: parsedTasks && parsedTasks.length > 0 ? parsedTasks : null,
+    tasksProvided,
     phone,
     isActive: has(data, 'is_active') ? boolOr(data.is_active, true) : true,
     isActiveProvided: has(data, 'is_active'),
   };
 }
 
+function validateExternalPhotoUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > 500) {
+    failure({ photo: 'URL foto maksimal 500 karakter.' });
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    failure({ photo: 'URL foto harus berupa tautan https:// atau http:// yang valid.' });
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    failure({ photo: 'URL foto harus menggunakan protokol https:// atau http://.' });
+  }
+  return trimmed;
+}
+
+async function resolveEntityPhotoUpdate(
+  ctx: Ctx,
+  folder: 'teachers' | 'students',
+  files: Record<string, File>,
+  data: Data,
+  existingPath: string | null,
+): Promise<{ nextPath: string | null; uploadedPath: string | null }> {
+  const photoFile = files['photo'] && files['photo'].size > 0 ? files['photo'] : null;
+  if (photoFile) {
+    const uploadedPath = await uploadStoredMedia(ctx, folder, photoFile, 'photo', 'Foto');
+    return { nextPath: uploadedPath, uploadedPath };
+  }
+  const externalUrl = validateExternalPhotoUrl(text(data, 'photo_url'));
+  if (externalUrl) {
+    return { nextPath: externalUrl, uploadedPath: null };
+  }
+  const removePhoto = boolOr(data.remove_photo, false);
+  return { nextPath: removePhoto ? null : existingPath, uploadedPath: null };
+}
+
 /** POST /teachers */
 export async function storeTeacherAction(ctx: Ctx): Promise<Response> {
   await requireUser(ctx, ['admin']);
-  const { data } = await readBody(ctx);
+  const { data, files } = await readBody(ctx);
   const input = await validateTeacherInput(ctx, data, null);
+  const { nextPath, uploadedPath } = await resolveEntityPhotoUpdate(ctx, 'teachers', files, data, null);
   const nowIso = NOW();
   const qrToken = await generateUniqueQrToken(ctx, 'teachers', 'TCH');
   const { error } = await ctx.db.from('teachers').insert({
@@ -671,12 +701,14 @@ export async function storeTeacherAction(ctx: Ctx): Promise<Response> {
     position: input.position,
     additional_tasks: input.additionalTasks,
     phone: input.phone === '' ? null : input.phone,
+    photo_path: nextPath,
     qr_token: qrToken,
     is_active: input.isActive,
     created_at: nowIso,
     updated_at: nowIso,
   });
   if (error) {
+    await removeStoredMedia(ctx, uploadedPath);
     if ((error as { code?: string }).code === '23505') failure({ nip: 'PegID sudah terdaftar.' });
     throw new Error(error.message);
   }
@@ -718,14 +750,67 @@ export async function createTeacherAccountAction(ctx: Ctx, teacherId: number): P
     updated_at: nowIso,
   });
   if (error) throw new Error(error.message);
+  await saveTeacherCredential(ctx, teacherId, password);
   return flashSuccess(ctx, `Akun guru ${teacher.name} berhasil dibuat.`);
+}
+
+/** GET /api/teachers/:id/password */
+export async function revealTeacherPasswordAction(ctx: Ctx, teacherId: number): Promise<Response> {
+  await requireUser(ctx, ['admin']);
+  await findRow<TeacherRow>(ctx, 'teachers', teacherId, 'Guru');
+  const { data: accounts, error } = await ctx.db
+    .from('users')
+    .select('id')
+    .eq('teacher_id', teacherId)
+    .limit(1);
+  if (error) throw new Error(error.message);
+  if (!accounts || accounts.length === 0) {
+    throw new HttpError(404, 'Guru ini belum memiliki akun.');
+  }
+  const password = await loadTeacherCredential(ctx, teacherId);
+  return jsonResponse(ctx, { ok: true, password });
+}
+
+/** POST /teachers/:id/reset-password */
+export async function resetTeacherPasswordAction(ctx: Ctx, teacherId: number): Promise<Response> {
+  await requireUser(ctx, ['admin']);
+  const teacher = await findRow<TeacherRow>(ctx, 'teachers', teacherId, 'Guru');
+  const { data: accounts, error: accErr } = await ctx.db
+    .from('users')
+    .select('id, name')
+    .eq('teacher_id', teacherId)
+    .limit(1);
+  if (accErr) throw new Error(accErr.message);
+  const account = (accounts?.[0] as { id: number; name: string } | undefined) ?? null;
+  if (!account) {
+    failure({ password: 'Guru ini belum memiliki akun.' });
+  }
+
+  const { data } = await readBody(ctx);
+  const password = rawText(data, 'password');
+  if (password.length < 6) {
+    failure({ password: 'Kata sandi baru minimal 6 karakter.' });
+  }
+
+  const { error } = await ctx.db
+    .from('users')
+    .update({
+      password_hash: await hashSecret(password),
+      updated_at: NOW(),
+    })
+    .eq('id', account.id);
+  if (error) throw new Error(error.message);
+
+  await ctx.db.from('sessions').delete().eq('user_id', account.id);
+  await saveTeacherCredential(ctx, teacherId, password);
+  return flashSuccess(ctx, `Password akun ${teacher.name} berhasil direset.`);
 }
 
 /** PUT /teachers/:id */
 export async function updateTeacherAction(ctx: Ctx, teacherId: number): Promise<Response> {
   const actor = await requireUser(ctx, ['admin'], true);
   const teacher = await findRow<TeacherRow>(ctx, 'teachers', teacherId, 'Guru');
-  const { data } = await readBody(ctx);
+  const { data, files } = await readBody(ctx);
 
   // Waka Kurikulum hanya boleh mengubah jabatan & tugas tambahan (tanpa hak menetapkan/mencabut Waka Kurikulum).
   if (actor.role !== 'admin') {
@@ -756,6 +841,14 @@ export async function updateTeacherAction(ctx: Ctx, teacherId: number): Promise<
   }
 
   const input = await validateTeacherInput(ctx, data, teacherId);
+  const oldPath = teacher.photo_path;
+  const { nextPath: nextPhotoPath, uploadedPath: newPath } = await resolveEntityPhotoUpdate(
+    ctx,
+    'teachers',
+    files,
+    data,
+    oldPath,
+  );
   const nextActive = input.isActiveProvided ? input.isActive : Boolean(teacher.is_active);
   const nextPosition = nextActive ? stripInactiveSuffix(input.position) ?? 'Guru' : input.position;
   const { error } = await ctx.db
@@ -765,16 +858,19 @@ export async function updateTeacherAction(ctx: Ctx, teacherId: number): Promise<
       nuptk: has(data, 'nuptk') ? (input.nuptk === '' ? null : input.nuptk) : teacher.nuptk,
       name: input.name,
       position: nextPosition,
-      additional_tasks: has(data, 'additional_tasks') ? input.additionalTasks : teacher.additional_tasks ?? null,
+      additional_tasks: input.tasksProvided ? input.additionalTasks : teacher.additional_tasks ?? null,
       phone: input.phone === '' ? null : input.phone,
+      photo_path: nextPhotoPath,
       is_active: nextActive,
       updated_at: NOW(),
     })
     .eq('id', teacherId);
   if (error) {
+    await removeStoredMedia(ctx, newPath);
     if ((error as { code?: string }).code === '23505') failure({ nip: 'PegID sudah terdaftar.' });
     throw new Error(error.message);
   }
+  if (oldPath && oldPath !== nextPhotoPath) await removeStoredMedia(ctx, oldPath);
   return flashSuccess(ctx, `Data ${input.name} berhasil diperbarui.`);
 }
 
@@ -820,6 +916,7 @@ export async function destroyTeacherAction(ctx: Ctx, teacherId: number): Promise
   }
   const { error } = await ctx.db.from('teachers').delete().eq('id', teacherId);
   if (error) throw new Error(error.message);
+  await Promise.all([removeStoredMedia(ctx, teacher.photo_path), removeTeacherCredential(ctx, teacherId)]);
   return flashSuccess(ctx, `Guru ${teacher.name} berhasil dihapus.`);
 }
 
@@ -885,8 +982,9 @@ async function validateStudentInput(ctx: Ctx, data: Data, ignoreId: number | nul
 /** POST /students */
 export async function storeStudentAction(ctx: Ctx): Promise<Response> {
   await requireUser(ctx, ['admin']);
-  const { data } = await readBody(ctx);
+  const { data, files } = await readBody(ctx);
   const input = await validateStudentInput(ctx, data, null);
+  const { nextPath, uploadedPath } = await resolveEntityPhotoUpdate(ctx, 'students', files, data, null);
   const nowIso = NOW();
   const qrToken = await generateUniqueQrToken(ctx, 'students', 'STD');
   const { error } = await ctx.db.from('students').insert({
@@ -896,12 +994,14 @@ export async function storeStudentAction(ctx: Ctx): Promise<Response> {
     gender: input.gender,
     class_id: input.classId,
     parent_phone: input.parentPhone === '' ? null : input.parentPhone,
+    photo_path: nextPath,
     qr_token: qrToken,
     is_active: input.isActive,
     created_at: nowIso,
     updated_at: nowIso,
   });
   if (error) {
+    await removeStoredMedia(ctx, uploadedPath);
     if ((error as { code?: string }).code === '23505') failure({ nisn: 'NISN sudah terdaftar.' });
     throw new Error(error.message);
   }
@@ -912,8 +1012,16 @@ export async function storeStudentAction(ctx: Ctx): Promise<Response> {
 export async function updateStudentAction(ctx: Ctx, studentId: number): Promise<Response> {
   await requireUser(ctx, ['admin']);
   const student = await findRow<StudentRow>(ctx, 'students', studentId, 'Siswa');
-  const { data } = await readBody(ctx);
+  const { data, files } = await readBody(ctx);
   const input = await validateStudentInput(ctx, data, studentId);
+  const oldPath = student.photo_path;
+  const { nextPath: nextPhotoPath, uploadedPath: newPath } = await resolveEntityPhotoUpdate(
+    ctx,
+    'students',
+    files,
+    data,
+    oldPath,
+  );
   const { error } = await ctx.db
     .from('students')
     .update({
@@ -923,14 +1031,17 @@ export async function updateStudentAction(ctx: Ctx, studentId: number): Promise<
       gender: input.gender,
       class_id: input.classId,
       parent_phone: input.parentPhone === '' ? null : input.parentPhone,
+      photo_path: nextPhotoPath,
       is_active: input.isActiveProvided ? input.isActive : Boolean(student.is_active),
       updated_at: NOW(),
     })
     .eq('id', studentId);
   if (error) {
+    await removeStoredMedia(ctx, newPath);
     if ((error as { code?: string }).code === '23505') failure({ nisn: 'NISN sudah terdaftar.' });
     throw new Error(error.message);
   }
+  if (oldPath && oldPath !== nextPhotoPath) await removeStoredMedia(ctx, oldPath);
   return flashSuccess(ctx, `Data siswa ${input.name} diperbarui.`);
 }
 
@@ -976,6 +1087,7 @@ export async function destroyStudentAction(ctx: Ctx, studentId: number): Promise
   }
   const { error } = await ctx.db.from('students').delete().eq('id', studentId);
   if (error) throw new Error(error.message);
+  await removeStoredMedia(ctx, student.photo_path);
   return flashSuccess(ctx, `Siswa ${student.name} berhasil dihapus.`);
 }
 

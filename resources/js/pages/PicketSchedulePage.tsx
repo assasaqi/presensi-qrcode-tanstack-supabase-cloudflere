@@ -7,7 +7,12 @@ import { SortableTh, nextSort, sortRows, type SortState } from '../components/So
 import { TimePickerInput } from '../components/TimePickerInput';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { getTodayIso } from '../services/date';
-import { PicketScheduleRow, SharedPageProps } from '../types/attendance';
+import {
+  getOperationalDays,
+  pickOperationalRule,
+  WEEKDAY_LABELS as DAY_LABELS,
+} from '../services/operationalSlots';
+import { AttendanceRule, PicketScheduleRow, SharedPageProps } from '../types/attendance';
 
 interface TeacherOption {
   id: number;
@@ -21,10 +26,11 @@ interface PicketScheduleProps extends SharedPageProps {
   schedules: PicketScheduleRow[];
   teachers: TeacherOption[];
   kegiatanOptions: string[];
+  attendanceRules?: AttendanceRule[];
 }
 
 interface PicketFormData {
-  teacher_id: string;
+  teacher_ids: number[];
   day_of_week: string;
   jam_masuk: string;
   jam_pulang: string;
@@ -67,114 +73,183 @@ interface ConfirmActionState {
   onConfirm: () => void;
 }
 
-const DAY_ORDER = [1, 2, 3, 4, 5, 6] as const;
-
-const DAY_LABELS: Record<number, string> = {
-  1: 'Senin',
-  2: 'Selasa',
-  3: 'Rabu',
-  4: 'Kamis',
-  5: 'Jumat',
-  6: 'Sabtu',
-  7: 'Minggu',
-};
+function formatHourRange(start: string | null | undefined, end: string | null | undefined): string {
+  const s = start?.trim().slice(0, 5) ?? '';
+  const e = end?.trim().slice(0, 5) ?? '';
+  if (s && e) return `${s} – ${e}`;
+  return s || e || '-';
+}
 
 export default function PicketSchedulePage() {
   const { props } = usePage<PicketScheduleProps>();
   const { mutate } = useAppNavigation();
-  const { auth, schedules, teachers, kegiatanOptions, schoolSetting, activeAcademicYear } = props;
+  const {
+    auth,
+    schedules,
+    teachers,
+    kegiatanOptions,
+    attendanceRules,
+    schoolSetting,
+    activeAcademicYear,
+  } = props;
   const canManage = auth.user?.role === 'admin' || Boolean(auth.user?.isWakaKurikulum);
 
+  const dayOrder = useMemo(
+    () => getOperationalDays(schoolSetting, schedules.map((row) => row.dayOfWeek)),
+    [schoolSetting, schedules],
+  );
+
   const [search, setSearch] = useState('');
-  const [picketSort, setPicketSort] = useState<SortState<'day' | 'jamMasuk' | 'jamPulang' | 'teacherName' | 'kegiatan'>>(null);
+  const [picketSort, setPicketSort] = useState<SortState<'day' | 'jam' | 'teacherName' | 'kegiatan'>>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingSchedule, setEditingSchedule] = useState<PicketScheduleRow | null>(null);
+  const [editingDay, setEditingDay] = useState<number | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmActionState | null>(null);
 
   const form = useForm<PicketFormData>({
-    teacher_id: '',
-    day_of_week: String(DAY_ORDER[0]),
+    teacher_ids: [],
+    day_of_week: String(dayOrder[0] ?? 1),
     jam_masuk: '',
     jam_pulang: '',
     kegiatan: [],
   });
 
-  const filteredSchedules = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const matched = !query
-      ? schedules
-      : schedules.filter((row) => {
-          const haystack = [
-            row.teacherName,
-            row.teacherNip ?? '',
-            row.kegiatan ?? '',
-            DAY_LABELS[row.dayOfWeek] ?? '',
-          ]
-            .join(' ')
-            .toLowerCase();
-          return haystack.includes(query);
-        });
-    return sortRows(matched, picketSort, (row, key) => {
-      switch (key) {
-        case 'day':
-          return row.dayOfWeek;
-        case 'jamMasuk':
-          return row.jamMasuk ?? '';
-        case 'jamPulang':
-          return row.jamPulang ?? '';
-        case 'teacherName':
-          return row.teacherName;
-        case 'kegiatan':
-          return row.kegiatan ?? '';
-      }
-    });
-  }, [schedules, search, picketSort]);
-
-  const pickDefaultTeacher = (day: number): string => {
-    const assigned = new Set(
-      schedules.filter((row) => row.dayOfWeek === day).map((row) => row.teacherId),
-    );
-    const candidate =
-      teachers.find((teacher) => teacher.isActive && !assigned.has(teacher.id)) ??
-      teachers.find((teacher) => teacher.isActive) ??
-      teachers[0];
-    return candidate ? String(candidate.id) : '';
+  const defaultDayRule = (day: number) => {
+    const rule = pickOperationalRule(attendanceRules, day, 'teacher');
+    return {
+      jamMasuk: rule?.checkInTime?.slice(0, 5) ?? '',
+      jamPulang: rule?.checkOutStartTime?.slice(0, 5) ?? '',
+    };
   };
 
+  const dayGroups = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    const groups = dayOrder
+      .map((day) => {
+        const ruleTimes = defaultDayRule(day);
+        const defaultRange = formatHourRange(ruleTimes.jamMasuk, ruleTimes.jamPulang);
+        const dayMatches = schedules.filter((row) => row.dayOfWeek === day);
+        const filteredRows = !query
+          ? dayMatches
+          : dayMatches.filter((row) => {
+              const haystack = [
+                row.teacherName,
+                row.teacherNip ?? '',
+                row.kegiatan ?? '',
+                DAY_LABELS[row.dayOfWeek] ?? '',
+              ]
+                .join(' ')
+                .toLowerCase();
+              return haystack.includes(query);
+            });
+        const dayNameMatched = query !== '' && (DAY_LABELS[day] ?? '').toLowerCase().includes(query);
+        const rowsForDay =
+          filteredRows.length > 0
+            ? filteredRows
+            : dayNameMatched && dayMatches.length > 0
+              ? dayMatches
+              : [];
+
+        const jamList: string[] = [];
+        const taskList: string[] = [];
+        const seenTasks = new Set<string>();
+        let hasCustomJam = false;
+        for (const row of rowsForDay) {
+          const custom = Boolean(row.jamMasuk || row.jamPulang);
+          if (custom) hasCustomJam = true;
+          const range = custom ? formatHourRange(row.jamMasuk, row.jamPulang) : defaultRange;
+          if (range && !jamList.includes(range)) jamList.push(range);
+          for (const task of parseKegiatanList(row.kegiatan)) {
+            const key = task.toLowerCase();
+            if (!seenTasks.has(key)) {
+              seenTasks.add(key);
+              taskList.push(task);
+            }
+          }
+        }
+        const jamDisplay = jamList.length > 0 ? jamList : [defaultRange];
+
+        return {
+          day,
+          dayLabel: DAY_LABELS[day] ?? '-',
+          defaultRange,
+          hasCustomJam,
+          jamDisplay,
+          taskList,
+          rows: rowsForDay,
+          dayNameMatched,
+        };
+      })
+      .filter((group) => !query || group.rows.length > 0 || group.dayNameMatched);
+
+    if (!picketSort) return groups;
+    return sortRows(groups, picketSort, (group, key) => {
+      switch (key) {
+        case 'day':
+          return group.day;
+        case 'jam':
+          return group.jamDisplay[0] ?? '';
+        case 'teacherName':
+          return group.rows.map((r) => r.teacherName).join(', ');
+        case 'kegiatan':
+          return group.taskList.join(', ');
+      }
+    });
+  }, [dayOrder, schedules, search, picketSort, attendanceRules]);
+
+  const totalVisibleAssignments = useMemo(
+    () => dayGroups.reduce((sum, group) => sum + group.rows.length, 0),
+    [dayGroups],
+  );
+
   const openCreate = (day: number) => {
-    setEditingSchedule(null);
+    const defaults = defaultDayRule(day);
+    setEditingDay(null);
     form.clearErrors();
     form.setData({
-      teacher_id: pickDefaultTeacher(day),
+      teacher_ids: [],
       day_of_week: String(day),
-      jam_masuk: '',
-      jam_pulang: '',
+      jam_masuk: defaults.jamMasuk,
+      jam_pulang: defaults.jamPulang,
       kegiatan: [],
     });
     setModalOpen(true);
   };
 
-  const openEdit = (row: PicketScheduleRow) => {
-    setEditingSchedule(row);
+  const openEditDay = (day: number, rows: PicketScheduleRow[]) => {
+    const defaults = defaultDayRule(day);
+    const firstWithTime = rows.find((r) => r.jamMasuk || r.jamPulang);
+    const uniqueTeacherIds = Array.from(new Set(rows.map((r) => r.teacherId)));
+    const seenTasks = new Set<string>();
+    const combinedTasks: string[] = [];
+    for (const r of rows) {
+      for (const task of parseKegiatanList(r.kegiatan)) {
+        const key = task.toLowerCase();
+        if (!seenTasks.has(key)) {
+          seenTasks.add(key);
+          combinedTasks.push(task);
+        }
+      }
+    }
+    setEditingDay(day);
     form.clearErrors();
     form.setData({
-      teacher_id: String(row.teacherId),
-      day_of_week: String(row.dayOfWeek),
-      jam_masuk: row.jamMasuk ?? '',
-      jam_pulang: row.jamPulang ?? '',
-      kegiatan: parseKegiatanList(row.kegiatan),
+      teacher_ids: uniqueTeacherIds,
+      day_of_week: String(day),
+      jam_masuk: firstWithTime?.jamMasuk ?? defaults.jamMasuk,
+      jam_pulang: firstWithTime?.jamPulang ?? defaults.jamPulang,
+      kegiatan: combinedTasks,
     });
     setModalOpen(true);
   };
 
-  const handleDayChange = (value: string) => {
-    form.clearErrors();
-    const day = Number(value);
-    form.setData({
-      ...form.data,
-      day_of_week: value,
-      teacher_id: form.data.teacher_id || pickDefaultTeacher(day),
-    });
+  const toggleTeacher = (teacherId: number) => {
+    const exists = form.data.teacher_ids.includes(teacherId);
+    const next = exists
+      ? form.data.teacher_ids.filter((id) => id !== teacherId)
+      : [...form.data.teacher_ids, teacherId];
+    form.setData('teacher_ids', next);
+    if (next.length > 0) form.clearErrors('teacher_ids');
   };
 
   const toggleKegiatan = (option: string) => {
@@ -187,9 +262,13 @@ export default function PicketSchedulePage() {
 
   const submitPicket = (event: FormEvent) => {
     event.preventDefault();
+    if (form.data.teacher_ids.length === 0) {
+      form.setError('teacher_ids', 'Pilih minimal satu guru piket.');
+      return;
+    }
     const onSuccess = () => setModalOpen(false);
-    if (editingSchedule) {
-      form.put(`/picket-schedules/${editingSchedule.id}`, { onSuccess });
+    if (editingDay !== null) {
+      form.put(`/picket-schedules/day/${editingDay}`, { onSuccess });
       return;
     }
     form.post('/picket-schedules', { onSuccess });
@@ -203,13 +282,19 @@ export default function PicketSchedulePage() {
   const activeTeacherCount = teachers.filter((teacher) => teacher.isActive).length;
   const emptyLabel = search.trim() ? 'Tidak ada guru piket yang cocok.' : 'Belum ada guru piket.';
 
-  const requestDelete = (row: PicketScheduleRow) => {
+  const firstEmptyDay = useMemo(
+    () => dayOrder.find((day) => !schedules.some((row) => row.dayOfWeek === day)) ?? dayOrder[0] ?? 1,
+    [dayOrder, schedules],
+  );
+  const modalDayLabel = DAY_LABELS[Number(form.data.day_of_week)] ?? '';
+
+  const requestDeleteDay = (day: number, dayLabel: string, count: number) => {
     setConfirmState({
-      title: 'Hapus Jadwal Piket',
-      message: `Hapus jadwal piket ${row.teacherName} hari ${DAY_LABELS[row.dayOfWeek] ?? '-'}?`,
+      title: `Hapus Jadwal Piket ${dayLabel}`,
+      message: `Hapus semua jadwal piket hari ${dayLabel} (${count} guru)?`,
       confirmLabel: 'Hapus',
       danger: true,
-      onConfirm: () => void mutate('DELETE', `/picket-schedules/${row.id}`),
+      onConfirm: () => void mutate('DELETE', `/picket-schedules/day/${day}`),
     });
   };
 
@@ -239,7 +324,7 @@ export default function PicketSchedulePage() {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => openCreate(DAY_ORDER[0])}
+                onClick={() => openCreate(firstEmptyDay)}
                 disabled={teachers.length === 0}
               >
                 <Plus size={18} aria-hidden="true" />
@@ -287,15 +372,14 @@ export default function PicketSchedulePage() {
                     No
                   </th>
                   <SortableTh label="Hari" sortKey="day" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
-                  <SortableTh label="Jam Masuk" sortKey="jamMasuk" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
-                  <SortableTh label="Jam Pulang" sortKey="jamPulang" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
-                  <SortableTh label="Nama Guru" sortKey="teacherName" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} className="col-nama-guru" style={{ minInlineSize: '10.5rem', maxInlineSize: '13.5rem' }} />
-                  <SortableTh label="Kegiatan" sortKey="kegiatan" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} className="col-kegiatan" style={{ minInlineSize: '10.5rem', maxInlineSize: '14rem' }} />
+                  <SortableTh label="Jam" sortKey="jam" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} style={{ minInlineSize: '8rem' }} />
+                  <SortableTh label="Nama Guru" sortKey="teacherName" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} className="col-nama-guru" style={{ minInlineSize: '15rem' }} />
+                  <SortableTh label="Kegiatan" sortKey="kegiatan" sort={picketSort} onToggle={(k) => setPicketSort((s) => nextSort(s, k))} className="col-kegiatan" style={{ minInlineSize: '12rem' }} />
                   {canManage && (
                     <th
                       scope="col"
                       className="col-aksi no-print"
-                      style={{ minInlineSize: '6rem', textAlign: 'right' }}
+                      style={{ minInlineSize: '5.5rem', textAlign: 'right' }}
                     >
                       Aksi
                     </th>
@@ -303,78 +387,127 @@ export default function PicketSchedulePage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredSchedules.length === 0 ? (
+                {dayGroups.length === 0 ? (
                   <tr>
-                    <td colSpan={canManage ? 7 : 6} style={{ textAlign: 'center', padding: '1.5rem' }}>
+                    <td colSpan={canManage ? 6 : 5} style={{ textAlign: 'center', padding: '1.5rem' }}>
                       {emptyLabel}
                     </td>
                   </tr>
                 ) : (
-                  filteredSchedules.map((row, idx) => (
-                    <tr key={row.id}>
-                      <td className="num" style={{ textAlign: 'center' }}>
-                        {idx + 1}
-                      </td>
-                      <td>
-                        <span className="picket-day-label">
-                          {DAY_LABELS[row.dayOfWeek] ?? '-'}
-                        </span>
-                      </td>
-                      <td className="num picket-time-cell">{row.jamMasuk || '-'}</td>
-                      <td className="num picket-time-cell">{row.jamPulang || '-'}</td>
-                      <td className="col-nama-guru cell-wrap">
-                        <div className="picket-teacher-cell">
-                          <span className="col-equal-text cell-two-lines" style={{ fontWeight: 600 }} title={row.teacherName}>
-                            {row.teacherName}
-                          </span>
-                          {row.teacherActive === false && (
-                            <span className="status-tag" data-tone="neutral">
-                              Nonaktif
-                            </span>
+                  dayGroups.map((group, groupIdx) => {
+                    if (group.rows.length === 0) {
+                      return (
+                        <tr key={`day-${group.day}`} className="picket-empty-day-row">
+                          <td className="num" style={{ textAlign: 'center' }}>
+                            {groupIdx + 1}
+                          </td>
+                          <td>
+                            <span className="picket-day-label">{group.dayLabel}</span>
+                          </td>
+                          <td className="num picket-time-cell">
+                            <span className="cell-sub">{group.defaultRange}</span>
+                          </td>
+                          <td className="col-nama-guru">
+                            <span className="cell-sub">Belum ada petugas piket</span>
+                          </td>
+                          <td className="col-kegiatan">
+                            <span className="cell-sub">-</span>
+                          </td>
+                          {canManage && (
+                            <td className="col-aksi no-print" style={{ textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                className="row-actions-trigger"
+                                onClick={() => openCreate(group.day)}
+                                disabled={teachers.length === 0}
+                                aria-label={`Tambah jadwal piket hari ${group.dayLabel}`}
+                                title={`Tambah jadwal piket hari ${group.dayLabel}`}
+                              >
+                                <Plus size={16} weight="bold" aria-hidden="true" />
+                              </button>
+                            </td>
                           )}
-                        </div>
-                      </td>
-                      <td className="col-kegiatan">
-                        {(() => {
-                          const tasks = parseKegiatanList(row.kegiatan);
-                          if (tasks.length === 0) return '-';
-                          return (
+                        </tr>
+                      );
+                    }
+
+                    return (
+                      <tr key={`day-${group.day}`}>
+                        <td className="num" style={{ textAlign: 'center' }}>
+                          {groupIdx + 1}
+                        </td>
+                        <td>
+                          <span className="picket-day-label">{group.dayLabel}</span>
+                        </td>
+                        <td className="num picket-time-cell">
+                          <div className="picket-jam-list">
+                            {group.jamDisplay.map((jamText) => (
+                              <span key={jamText} className={group.hasCustomJam ? undefined : 'cell-sub'}>
+                                {jamText}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="col-nama-guru">
+                          <div className="picket-teachers-list">
+                            {group.rows.map((row, rIdx) => (
+                              <div key={row.id} className="picket-teacher-cell">
+                                <span
+                                  className="col-equal-text"
+                                  style={{ fontWeight: 600 }}
+                                  title={row.teacherName}
+                                >
+                                  {group.rows.length > 1 ? `${rIdx + 1}. ${row.teacherName}` : row.teacherName}
+                                </span>
+                                {row.teacherActive === false && (
+                                  <span className="status-tag" data-tone="neutral">
+                                    Nonaktif
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="col-kegiatan">
+                          {group.taskList.length === 0 ? (
+                            <span className="cell-sub">-</span>
+                          ) : (
                             <div className="picket-kegiatan-tags">
-                              {tasks.map((task) => (
+                              {group.taskList.map((task) => (
                                 <span key={task} className="picket-kegiatan-text">
                                   {task}
                                 </span>
                               ))}
                             </div>
-                          );
-                        })()}
-                      </td>
-                      {canManage && (
-                        <td className="col-aksi no-print" style={{ textAlign: 'right' }}>
-                          <RowActionMenu
-                            ariaLabel={`Aksi jadwal piket ${row.teacherName}`}
-                            actions={[
-                              {
-                                key: 'edit',
-                                label: 'Edit',
-                                iconOnly: true,
-                                icon: <PencilSimple size={14} aria-hidden="true" />,
-                                onClick: () => openEdit(row),
-                              },
-                              {
-                                key: 'delete',
-                                label: 'Hapus',
-                                iconOnly: true,
-                                tone: 'danger',
-                                icon: <Trash size={14} aria-hidden="true" />,
-                                onClick: () => requestDelete(row),
-                              },
-                            ]}
-                          />
+                          )}
                         </td>
-                      )}
-                    </tr>
-                  ))
+                        {canManage && (
+                          <td className="col-aksi no-print" style={{ textAlign: 'right' }}>
+                            <RowActionMenu
+                              ariaLabel={`Aksi jadwal piket hari ${group.dayLabel}`}
+                              actions={[
+                                {
+                                  key: 'edit',
+                                  label: 'Edit',
+                                  iconOnly: true,
+                                  icon: <PencilSimple size={14} aria-hidden="true" />,
+                                  onClick: () => openEditDay(group.day, group.rows),
+                                },
+                                {
+                                  key: 'delete',
+                                  label: 'Hapus',
+                                  iconOnly: true,
+                                  tone: 'danger',
+                                  icon: <Trash size={14} aria-hidden="true" />,
+                                  onClick: () => requestDeleteDay(group.day, group.dayLabel, group.rows.length),
+                                },
+                              ]}
+                            />
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -382,7 +515,7 @@ export default function PicketSchedulePage() {
 
           <div className="panel-table-foot num">
             <span>
-              {filteredSchedules.length} dari {schedules.length} penugasan piket
+              {totalVisibleAssignments} dari {schedules.length} penugasan piket · {dayGroups.length} hari
             </span>
             <span>{activeTeacherCount} guru aktif</span>
           </div>
@@ -394,49 +527,52 @@ export default function PicketSchedulePage() {
       <NativeDialog
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingSchedule ? 'Edit Jadwal Piket' : 'Tambah Jadwal Piket'}
+        title={
+          editingDay !== null
+            ? `Edit Jadwal Piket${modalDayLabel ? ` — ${modalDayLabel}` : ''}`
+            : `Tambah Jadwal Piket${modalDayLabel ? ` — ${modalDayLabel}` : ''}`
+        }
       >
         <form onSubmit={submitPicket}>
           <div className="form-stack">
             <div className="field">
-              <label htmlFor="picket-teacher">Guru</label>
-              <select
-                id="picket-teacher"
-                className="control-input"
-                value={form.data.teacher_id}
-                onChange={(e) => form.setData('teacher_id', e.target.value)}
-                required
+              <div className="picket-kegiatan-head">
+                <label id="picket-teachers-label">Guru Piket</label>
+                <span className="cell-sub num">
+                  {form.data.teacher_ids.length > 0
+                    ? `${form.data.teacher_ids.length} dipilih`
+                    : 'Bisa pilih lebih dari satu'}
+                </span>
+              </div>
+              <div
+                className="picket-kegiatan-grid picket-teacher-checkbox-grid"
+                role="group"
+                aria-labelledby="picket-teachers-label"
               >
-                <option value="" disabled>
-                  Pilih guru
-                </option>
-                {teachers.map((teacher) => (
-                  <option key={teacher.id} value={String(teacher.id)}>
-                    {teacher.name}
-                    {teacher.isActive ? '' : ' (Nonaktif)'}
-                  </option>
-                ))}
-              </select>
-              {form.errors.teacher_id && <span className="error-msg">{form.errors.teacher_id}</span>}
-            </div>
-
-            <div className="field">
-              <label htmlFor="picket-day">Hari</label>
-              <select
-                id="picket-day"
-                className="control-input"
-                value={form.data.day_of_week}
-                onChange={(e) => handleDayChange(e.target.value)}
-                required
-              >
-                {DAY_ORDER.map((day) => (
-                  <option key={day} value={String(day)}>
-                    {DAY_LABELS[day]}
-                  </option>
-                ))}
-              </select>
-              {form.errors.day_of_week && (
-                <span className="error-msg">{form.errors.day_of_week}</span>
+                {teachers.map((teacher) => {
+                  const checked = form.data.teacher_ids.includes(teacher.id);
+                  return (
+                    <label
+                      key={teacher.id}
+                      className={`picket-kegiatan-pill${checked ? ' is-checked' : ''}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleTeacher(teacher.id)}
+                      />
+                      <span>
+                        {teacher.name}
+                        {teacher.isActive ? '' : ' (Nonaktif)'}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              {(form.errors.teacher_ids || (form.errors as Record<string, string | undefined>).teacher_id) && (
+                <span className="error-msg">
+                  {form.errors.teacher_ids || (form.errors as Record<string, string | undefined>).teacher_id}
+                </span>
               )}
             </div>
 
