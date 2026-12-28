@@ -5683,6 +5683,12 @@
       scroll-snap-align: start;
     }
 
+    /* Pastikan kartu sisi depan & belakang selalu tampil berdampingan dalam satu baris di mobile */
+    .qr-card-pair {
+      flex-wrap: nowrap;
+      justify-content: center;
+    }
+
     .page-actions.panel-table-actions > .btn,
     .page-actions.panel-table-actions > a.btn,
     .panel-table-actions > .btn,
@@ -5764,6 +5770,36 @@
     .page-actions:not(.panel-table-actions) > .btn,
     .page-actions:not(.panel-table-actions) > a.btn {
       flex-basis: 100%;
+    }
+  }
+
+  @media screen and (max-width: 34em) {
+    .panel-table-card-body:has(.qr-card-grid) {
+      padding: 0.75rem 0.55rem;
+    }
+
+    .guru-card-preview {
+      padding: 0.85rem 0.55rem;
+    }
+
+    .qr-card-item {
+      padding: 0.45rem;
+    }
+
+    .qr-card-pair {
+      zoom: 0.78;
+    }
+  }
+
+  @media screen and (max-width: 27em) {
+    .qr-card-pair {
+      zoom: 0.66;
+    }
+  }
+
+  @media screen and (max-width: 21.5em) {
+    .qr-card-pair {
+      zoom: 0.56;
     }
   }
 
