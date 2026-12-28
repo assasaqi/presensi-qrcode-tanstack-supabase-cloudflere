@@ -39,6 +39,7 @@ import {
   destroyStudentAction,
   destroySubjectAction,
   destroyTeacherAction,
+  destroyUserAction,
   regenerateStudentQrAction,
   regenerateTeacherQrAction,
   resetTeacherPasswordAction,
@@ -749,6 +750,12 @@ app.post('/users/:id/toggle-active', async (c) => {
   const ctx = c.get('ctx');
   await guard(ctx, ['admin']);
   return toggleUserActiveAction(ctx, idParam(c, 'id', 'Akun tidak ditemukan.'));
+});
+
+app.delete('/users/:id', async (c) => {
+  const ctx = c.get('ctx');
+  await guard(ctx, ['admin']);
+  return destroyUserAction(ctx, idParam(c, 'id', 'Akun tidak ditemukan.'));
 });
 
 app.post('/academic-years', async (c) => {

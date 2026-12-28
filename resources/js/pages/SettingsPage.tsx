@@ -1101,6 +1101,21 @@ export default function SettingsPage() {
                                           onConfirm: () => void mutate('POST', `/users/${u.id}/toggle-active`, {}),
                                         }),
                                     },
+                                    {
+                                      key: 'delete',
+                                      label: 'Hapus',
+                                      iconOnly: true,
+                                      tone: 'danger' as const,
+                                      icon: <Trash size={14} aria-hidden="true" />,
+                                      onClick: () =>
+                                        setConfirmState({
+                                          title: 'Hapus Akun',
+                                          message: `Yakin ingin menghapus akun ${u.name} (${u.username})? Pengguna ini tidak dapat masuk ke sistem lagi, namun riwayat presensi dan audit log tetap aman.`,
+                                          confirmLabel: 'Hapus Akun',
+                                          danger: true,
+                                          onConfirm: () => void mutate('DELETE', `/users/${u.id}`),
+                                        }),
+                                    },
                                   ]
                                 : []),
                             ]}

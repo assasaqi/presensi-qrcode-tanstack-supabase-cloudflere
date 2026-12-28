@@ -454,6 +454,24 @@ export async function toggleUserActiveAction(ctx: Ctx, userId: number): Promise<
   return flashSuccess(ctx, `Akun ${target.name} diubah menjadi ${next ? 'Aktif' : 'Nonaktif'}.`);
 }
 
+/** DELETE /users/:id */
+export async function destroyUserAction(ctx: Ctx, userId: number): Promise<Response> {
+  const actor = await requireUser(ctx, ['admin']);
+  const target = await findRow<UserRow>(ctx, 'users', userId, 'Akun');
+  if (actor.id === userId) {
+    return flashError(ctx, 'Anda tidak dapat menghapus akun yang sedang dipakai masuk.');
+  }
+  const { error: sessErr } = await ctx.db.from('sessions').delete().eq('user_id', userId);
+  if (sessErr) throw new Error(sessErr.message);
+  const { error } = await ctx.db.from('users').delete().eq('id', userId);
+  if (error) throw new Error(error.message);
+  await Promise.all([
+    removeStoredMedia(ctx, target.photo_path ?? null),
+    target.teacher_id ? removeTeacherCredential(ctx, Number(target.teacher_id)) : Promise.resolve(),
+  ]);
+  return flashSuccess(ctx, `Akun ${target.name} berhasil dihapus.`);
+}
+
 // =====================================================================
 // Tahun ajaran
 // =====================================================================
