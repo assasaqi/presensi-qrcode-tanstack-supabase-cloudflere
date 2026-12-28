@@ -762,29 +762,42 @@ export default function TeachingSchedulePage() {
             </div>
 
             <div className="field">
-              <span className="rule-ops-label" id="sch-jam-label">
-                Jam Ke
-              </span>
-              <div className="rule-day-row" role="group" aria-labelledby="sch-jam-label">
+              <div className="picket-kegiatan-head">
+                <span className="rule-ops-label" id="sch-jam-label">
+                  Jam Ke
+                </span>
+                <span className="cell-sub num">
+                  {form.data.jam_ke.length > 0
+                    ? `${form.data.jam_ke.length} jam dipilih`
+                    : 'Bisa pilih lebih dari satu'}
+                </span>
+              </div>
+              <div className="picket-kegiatan-grid" role="group" aria-labelledby="sch-jam-label">
                 {legacyJamKe.map((legacy) => (
-                  <label key={legacy} className="checkbox-pill checkbox-pill-compact">
+                  <label key={legacy} className="picket-kegiatan-pill is-checked">
                     <input type="checkbox" checked onChange={() => toggleJamKe(legacy)} />
-                    <span>{legacy}</span>
+                    <span className="num">{legacy}</span>
                   </label>
                 ))}
                 {buildOperationalSlotRanges(attendanceRules, Number(form.data.day_of_week) || null).map(
-                  ({ label, range }) => (
-                    <label key={label} className="checkbox-pill checkbox-pill-compact">
-                      <input
-                        type="checkbox"
-                        checked={form.data.jam_ke.includes(label)}
-                        onChange={() => toggleJamKe(label)}
-                      />
-                      <span>
-                        {label} ({range})
-                      </span>
-                    </label>
-                  ),
+                  ({ label, range }) => {
+                    const checked = form.data.jam_ke.includes(label);
+                    return (
+                      <label
+                        key={label}
+                        className={`picket-kegiatan-pill${checked ? ' is-checked' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleJamKe(label)}
+                        />
+                        <span className="num">
+                          {label} ({range})
+                        </span>
+                      </label>
+                    );
+                  },
                 )}
               </div>
               {jamKeError && <span className="error-msg">{jamKeError}</span>}

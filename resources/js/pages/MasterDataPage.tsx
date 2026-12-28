@@ -1560,7 +1560,7 @@ export default function MasterDataPage() {
 
         {printPreviewOpen && (
           <>
-            <style>{`@page { size: A4 portrait; margin: 12mm 15mm; @top-left { content: ""; } @top-center { content: ""; } @top-right { content: ""; } @bottom-left { content: ""; } @bottom-center { content: ""; } @bottom-right { content: ""; } }`}</style>
+            <style>{`@page { size: A4 portrait; margin: 10mm 15mm; @top-left { content: ""; } @top-center { content: ""; } @top-right { content: ""; } @bottom-left { content: ""; } @bottom-center { content: ""; } @bottom-right { content: ""; } }`}</style>
             <div className="print-only-qr-cards" aria-hidden="true">
               {cardEntities.map((card) => (
                 <div key={`print-pair-${effectiveCardTarget}-${card.id}`} className="print-qr-card-pair">

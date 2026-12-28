@@ -2703,14 +2703,37 @@
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    min-block-size: 44px;
-    padding: 0 0.9rem;
+    min-block-size: 40px;
+    padding: 0.35rem 0.85rem;
     border: 1px solid var(--border);
     background: var(--bg-subtle);
-    border-radius: var(--radius-pill);
-    font-size: 0.85rem;
-    font-weight: 600;
+    border-radius: var(--radius-md);
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--ink-primary);
     cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .checkbox-pill:hover {
+    border-color: var(--brand);
+    background: var(--bg-hover);
+  }
+
+  .checkbox-pill:has(input:checked),
+  .checkbox-pill.is-checked {
+    border-color: var(--brand);
+    background: var(--brand-tint);
+    color: var(--brand-tint-ink);
+    font-weight: 600;
+  }
+
+  .checkbox-pill input {
+    inline-size: 15px;
+    block-size: 15px;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--brand);
   }
 
   .filter-bar {
@@ -2784,6 +2807,7 @@
 
     dialog.app-dialog .dialog-footer > .btn {
       flex: 1 1 auto;
+      min-inline-size: max-content;
     }
 
     dialog.app-dialog.app-update-dialog {
@@ -2891,21 +2915,18 @@
     flex-shrink: 0;
   }
 
-  .dialog-footer-inline {
-    padding: 0;
-    margin-block-start: 0;
-    border: 0;
-  }
-
-  /* Footer form di dalam dialog: beri pemisah dan tombol sejajar yang rapi */
+  dialog.app-dialog .dialog-footer-inline,
+  .dialog-footer-inline,
   .dialog-body form > .dialog-footer-inline {
     align-items: center;
     justify-content: flex-end;
     gap: 0.65rem;
+    padding: 0;
     margin-block-start: 1.2rem;
-    padding-block-start: 0;
+    border: 0;
   }
 
+  .dialog-footer-inline > .btn,
   .dialog-body form > .dialog-footer-inline > .btn {
     flex: 0 0 auto;
     min-inline-size: 6.5rem;
@@ -2913,14 +2934,16 @@
   }
 
   @media (max-width: 40em) {
+    .dialog-footer-inline,
     .dialog-body form > .dialog-footer-inline {
       margin-block-start: 1rem;
     }
 
+    .dialog-footer-inline > .btn,
     .dialog-body form > .dialog-footer-inline > .btn {
-      flex: 1 1 0;
-      min-inline-size: 0;
-      padding-inline: 0.85rem;
+      flex: 1 1 auto;
+      min-inline-size: max-content;
+      padding-inline: 1rem;
     }
   }
 
@@ -3353,23 +3376,30 @@
   }
 
   .rule-day-row {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 0.4rem;
     margin-top: 0.1rem;
   }
 
   .checkbox-pill-compact {
-    gap: 0.3rem;
-    min-block-size: 34px;
-    padding: 0 0.5rem;
+    justify-content: center;
+    gap: 0.32rem;
+    min-block-size: 36px;
+    padding: 0.25rem 0.35rem;
     font-size: 0.78rem;
   }
 
   .checkbox-pill-compact input {
-    inline-size: 15px;
-    block-size: 15px;
+    inline-size: 14px;
+    block-size: 14px;
     margin: 0;
+  }
+
+  @media (max-width: 34em) {
+    .rule-day-row {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
 
 
@@ -7305,8 +7335,13 @@
   .print-qr-card {
     display: flex;
     flex-direction: column;
-    inline-size: 53.98mm;
-    block-size: 85.6mm;
+    inline-size: 53.98mm !important;
+    min-inline-size: 53.98mm !important;
+    max-inline-size: 53.98mm !important;
+    block-size: 85.6mm !important;
+    min-block-size: 85.6mm !important;
+    max-block-size: 85.6mm !important;
+    zoom: 1;
     overflow: hidden;
     border: 0.25mm solid #000000;
     border-radius: 3mm;

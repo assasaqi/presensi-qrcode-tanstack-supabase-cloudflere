@@ -40,6 +40,76 @@ function initialsOf(name: string): string {
 }
 
 /**
+ * Sisipkan/perbarui resolusi DPI pada header JFIF APP0 file JPEG agar aplikasi
+ * cetak & pengolah dokumen langsung membaca ukuran fisik KTP (53,98 x 85,60 mm @ 300 DPI).
+ */
+export function patchJpegDpi(bytes: Uint8Array, dpi = 300): Uint8Array {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+    return bytes;
+  }
+
+  const hi = (dpi >> 8) & 0xff;
+  const lo = dpi & 0xff;
+
+  // Cek apakah segmen tepat setelah SOI (FF D8) sudah berupa APP0 JFIF
+  if (
+    bytes.length >= 20 &&
+    bytes[2] === 0xff &&
+    bytes[3] === 0xe0 &&
+    bytes[6] === 0x4a && // 'J'
+    bytes[7] === 0x46 && // 'F'
+    bytes[8] === 0x49 && // 'I'
+    bytes[9] === 0x46 && // 'F'
+    bytes[10] === 0x00
+  ) {
+    const out = new Uint8Array(bytes);
+    out[13] = 0x01; // units = 1 (pixels per inch)
+    out[14] = hi;
+    out[15] = lo;
+    out[16] = hi;
+    out[17] = lo;
+    return out;
+  }
+
+  const jfifSegment = new Uint8Array([
+    0xff, 0xe0, // APP0 marker
+    0x00, 0x10, // length = 16 bytes
+    0x4a, 0x46, 0x49, 0x46, 0x00, // "JFIF\0"
+    0x01, 0x01, // version 1.1
+    0x01, // units = 1 (inch)
+    hi, lo, // Xdensity = dpi
+    hi, lo, // Ydensity = dpi
+    0x00, 0x00, // no thumbnail
+  ]);
+
+  const out = new Uint8Array(bytes.length + jfifSegment.length);
+  out.set(bytes.subarray(0, 2), 0);
+  out.set(jfifSegment, 2);
+  out.set(bytes.subarray(2), 2 + jfifSegment.length);
+  return out;
+}
+
+async function canvasToBlobWithKtpDpi(
+  canvas: HTMLCanvasElement,
+  format: 'jpeg' | 'png',
+): Promise<Blob> {
+  const mime = format === 'png' ? 'image/png' : 'image/jpeg';
+  const rawBlob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error('Gagal membuat file gambar kartu QR.'))),
+      mime,
+      0.95,
+    );
+  });
+  if (format !== 'jpeg') return rawBlob;
+
+  const rawBytes = new Uint8Array(await rawBlob.arrayBuffer());
+  const patchedBytes = patchJpegDpi(rawBytes, 300);
+  const bufferCopy = patchedBytes.slice().buffer;
+  return new Blob([bufferCopy], { type: 'image/jpeg' });
+}
+
+/**
  * Render satu sisi kartu QR ukuran standar KTP Indonesia vertikal (53,98 x 85,6 mm @ 300 DPI)
  * ke Canvas dan picu unduhan JPG/PNG langsung di browser.
  */
@@ -233,12 +303,13 @@ export async function downloadQrCardImage(input: QrCardRenderInput): Promise<voi
     ctx.fillText('Pindai kartu ini di perangkat PresensiQR', width / 2, height - 28, width - 36);
   }
 
-  const mime = format === 'png' ? 'image/png' : 'image/jpeg';
-  const dataUrl = canvas.toDataURL(mime, 0.95);
+  const blob = await canvasToBlobWithKtpDpi(canvas, format);
+  const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  link.href = dataUrl;
+  link.href = objectUrl;
   link.download = `${input.filename}-${side}.${format === 'png' ? 'png' : 'jpg'}`;
   document.body.appendChild(link);
   link.click();
   link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }

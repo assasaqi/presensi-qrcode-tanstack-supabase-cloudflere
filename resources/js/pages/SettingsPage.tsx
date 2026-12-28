@@ -1764,17 +1764,24 @@ export default function SettingsPage() {
                 <div className="field">
                   <span className="rule-ops-label">Hari Aktif</span>
                   <div className="rule-day-row" role="group" aria-label="Hari aktif sekolah">
-                    {WEEKDAYS.map((day) => (
-                      <label key={day.id} className="checkbox-pill checkbox-pill-compact" title={day.label}>
-                        <input
-                          type="checkbox"
-                          checked={operationalForm.data.operational_days.includes(day.id)}
-                          onChange={() => toggleDay(day.id)}
-                          aria-label={day.label}
-                        />
-                        <span>{day.label.slice(0, 3)}</span>
-                      </label>
-                    ))}
+                    {WEEKDAYS.map((day) => {
+                      const checked = operationalForm.data.operational_days.includes(day.id);
+                      return (
+                        <label
+                          key={day.id}
+                          className={`checkbox-pill checkbox-pill-compact${checked ? ' is-checked' : ''}`}
+                          title={day.label}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleDay(day.id)}
+                            aria-label={day.label}
+                          />
+                          <span>{day.label.slice(0, 3)}</span>
+                        </label>
+                      );
+                    })}
                   </div>
                   {operationalForm.errors.operational_days && (
                     <span className="error-msg">{operationalForm.errors.operational_days}</span>
