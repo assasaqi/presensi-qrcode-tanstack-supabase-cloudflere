@@ -1,23 +1,24 @@
 import {
   ChartBar,
+  ClockCounterClockwise,
   Plus,
   Trash,
   Warning,
 } from '@phosphor-icons/react';
 import { FormEvent, useMemo, useState } from 'react';
+import { CarryOverModal } from '../components/CarryOverModal';
 import { NativeDialog } from '../components/NativeDialog';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { Head, Link, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { getTodayIso } from '../services/date';
 import {
   buildOperationalSlotRanges,
-  buildOperationalSummary,
   getOperationalDays,
   SCHEDULE_SLOT_COUNT,
   WEEKDAY_LABELS as DAY_LABELS,
 } from '../services/operationalSlots';
 import { teacherToneStyle } from '../services/scheduleColor';
-import { AttendanceRule, SharedPageProps } from '../types/attendance';
+import { AcademicYear, AttendanceRule, SharedPageProps } from '../types/attendance';
 
 interface ScheduleRow {
   id: number;
@@ -40,6 +41,7 @@ interface TeacherOption {
 }
 
 interface TeachingScheduleProps extends SharedPageProps {
+  academicYears?: AcademicYear[];
   schedules: ScheduleRow[];
   teachers: TeacherOption[];
   classes: string[];
@@ -158,7 +160,7 @@ function buildClassOptions(classes: string[], schedules: ScheduleRow[]): string[
 export default function TeachingSchedulePage() {
   const { props } = usePage<TeachingScheduleProps>();
   const { mutate } = useAppNavigation();
-  const { schedules, teachers, classes, attendanceRules, schoolSetting, activeAcademicYear } = props;
+  const { schedules, teachers, classes, attendanceRules, schoolSetting, activeAcademicYear, academicYears = [] } = props;
 
   const dayOrder = useMemo(
     () => getOperationalDays(schoolSetting, schedules.map((row) => row.dayOfWeek)),
@@ -168,10 +170,6 @@ export default function TeachingSchedulePage() {
     () => buildOperationalSlotRanges(attendanceRules),
     [attendanceRules],
   );
-  const operationalSummary = useMemo(
-    () => buildOperationalSummary(schoolSetting, attendanceRules),
-    [schoolSetting, attendanceRules],
-  );
 
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState<string>(
@@ -179,6 +177,7 @@ export default function TeachingSchedulePage() {
   );
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [carryOverOpen, setCarryOverOpen] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<ScheduleRow | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmActionState | null>(null);
 
@@ -426,6 +425,14 @@ export default function TeachingSchedulePage() {
           </div>
 
           <div className="page-actions panel-table-actions no-print">
+            <button
+              type="button"
+              className="btn btn-tonal"
+              onClick={() => setCarryOverOpen(true)}
+            >
+              <ClockCounterClockwise size={18} className="icon-indigo" aria-hidden="true" />
+              <span>Tarik Data</span>
+            </button>
             <Link href="/teaching-schedules/recap" className="btn btn-tonal">
               <ChartBar size={18} className="icon-pink" aria-hidden="true" />
               <span>Rekap Jam</span>
@@ -471,10 +478,6 @@ export default function TeachingSchedulePage() {
               </select>
             </div>
           )}
-
-          <span className="cell-sub num" title="Terintegrasi dengan Jam Masuk & Hari Operasional di Pengaturan">
-            {operationalSummary}
-          </span>
         </div>
 
         <section className="panel-table schedule-panel">
@@ -772,6 +775,14 @@ export default function TeachingSchedulePage() {
           </div>
         </form>
       </NativeDialog>
+
+      <CarryOverModal
+        open={carryOverOpen}
+        onClose={() => setCarryOverOpen(false)}
+        scope="teaching_schedules"
+        academicYears={academicYears}
+        activeAcademicYear={activeAcademicYear}
+      />
 
       <NativeDialog
         open={confirmState !== null}

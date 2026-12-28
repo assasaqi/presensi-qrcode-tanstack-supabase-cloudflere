@@ -1,4 +1,4 @@
-import { type Ctx } from '../context';
+import { activeAcademicYearRow, type Ctx } from '../context';
 import { selectAll } from '../db';
 import {
   serializeAcademicYear,
@@ -9,28 +9,15 @@ import {
   serializeUser,
 } from '../serialize';
 import type {
-  AcademicYearRow,
   AttendanceRuleRow,
   HolidayRow,
   StudentRow,
   UserRow,
 } from '../types';
-import { baseProps, loadClasses, loadTeachersForMaster, mapClass } from './shared';
+import { baseProps, loadAcademicYears, loadClasses, loadTeachersForMaster, mapClass } from './shared';
 
 export type MasterTab = 'students' | 'teachers' | 'classes' | 'cards';
 export type SettingsTab = 'school' | 'operational' | 'users' | 'security' | 'holidays' | 'rules' | 'academic-years';
-
-async function loadAcademicYears(ctx: Ctx, activeOnly = false): Promise<AcademicYearRow[]> {
-  return selectAll<AcademicYearRow>(() => {
-    let q = ctx.db.from('academic_years').select('*');
-    if (activeOnly) {
-      q = q.eq('is_active', true).order('id');
-    } else {
-      q = q.order('is_active', { ascending: false }).order('id', { ascending: false });
-    }
-    return q as never;
-  });
-}
 
 export async function renderMaster(ctx: Ctx, tab: MasterTab): Promise<Record<string, unknown>> {
   const user = ctx.user!;
@@ -74,13 +61,16 @@ export async function renderMaster(ctx: Ctx, tab: MasterTab): Promise<Record<str
     };
   }
 
+  const activeYear = await activeAcademicYearRow(ctx.db);
   const [academicYears, classes, teachers, students, userAccounts] = await Promise.all([
     loadAcademicYears(ctx),
-    loadClasses(ctx, { withTeacher: false }),
+    loadClasses(ctx, { withTeacher: false, activeYearOnly: true }),
     loadTeachersForMaster(ctx),
-    selectAll<StudentRow>(() =>
-      ctx.db.from('students').select('*').order('is_active', { ascending: false }).order('name').order('id') as never,
-    ),
+    selectAll<StudentRow>(() => {
+      let q = ctx.db.from('students').select('*').order('is_active', { ascending: false }).order('name').order('id');
+      if (activeYear) q = q.eq('academic_year_id', activeYear.id);
+      return q as never;
+    }),
     selectAll<{ teacher_id: number | null }>(() =>
       ctx.db.from('users').select('teacher_id').not('teacher_id', 'is', null).order('id') as never,
     ),

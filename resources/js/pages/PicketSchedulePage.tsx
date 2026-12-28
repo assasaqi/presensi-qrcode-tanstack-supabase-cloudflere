@@ -1,5 +1,6 @@
-import { CalendarDots, PencilSimple, Plus, Printer, Trash } from '@phosphor-icons/react';
+import { CalendarDots, ClockCounterClockwise, PencilSimple, Plus, Printer, Trash } from '@phosphor-icons/react';
 import { FormEvent, useMemo, useState } from 'react';
+import { CarryOverModal } from '../components/CarryOverModal';
 import { NativeDialog } from '../components/NativeDialog';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { RowActionMenu } from '../components/RowActionMenu';
@@ -12,7 +13,7 @@ import {
   pickOperationalRule,
   WEEKDAY_LABELS as DAY_LABELS,
 } from '../services/operationalSlots';
-import { AttendanceRule, PicketScheduleRow, SharedPageProps } from '../types/attendance';
+import { AcademicYear, AttendanceRule, PicketScheduleRow, SharedPageProps } from '../types/attendance';
 
 interface TeacherOption {
   id: number;
@@ -23,6 +24,7 @@ interface TeacherOption {
 }
 
 interface PicketScheduleProps extends SharedPageProps {
+  academicYears?: AcademicYear[];
   schedules: PicketScheduleRow[];
   teachers: TeacherOption[];
   kegiatanOptions: string[];
@@ -88,9 +90,10 @@ export default function PicketSchedulePage() {
     schedules,
     teachers,
     kegiatanOptions,
-    attendanceRules,
+    attendanceRules = [],
     schoolSetting,
     activeAcademicYear,
+    academicYears = [],
   } = props;
   const canManage = auth.user?.role === 'admin' || Boolean(auth.user?.isWakaKurikulum);
 
@@ -102,6 +105,7 @@ export default function PicketSchedulePage() {
   const [search, setSearch] = useState('');
   const [picketSort, setPicketSort] = useState<SortState<'day' | 'jam' | 'teacherName' | 'kegiatan'>>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [carryOverOpen, setCarryOverOpen] = useState(false);
   const [editingDay, setEditingDay] = useState<number | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmActionState | null>(null);
 
@@ -301,7 +305,7 @@ export default function PicketSchedulePage() {
   return (
     <>
       <Head title="Jadwal Piket Guru" />
-      <style>{`@page { size: A4 portrait; margin: 12mm; }`}</style>
+      <style>{`@page { size: A4 portrait; margin: 0; }`}</style>
 
       <div className="report-page">
         <PrintReportHeader
@@ -321,15 +325,25 @@ export default function PicketSchedulePage() {
               <span>Cetak</span>
             </button>
             {canManage && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => openCreate(firstEmptyDay)}
-                disabled={teachers.length === 0}
-              >
-                <Plus size={18} aria-hidden="true" />
-                <span>Tambah</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-tonal"
+                  onClick={() => setCarryOverOpen(true)}
+                >
+                  <ClockCounterClockwise size={18} className="icon-indigo" aria-hidden="true" />
+                  <span>Tarik Data</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => openCreate(firstEmptyDay)}
+                  disabled={teachers.length === 0}
+                >
+                  <Plus size={18} aria-hidden="true" />
+                  <span>Tambah</span>
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -649,6 +663,14 @@ export default function PicketSchedulePage() {
           </div>
         </form>
       </NativeDialog>
+
+      <CarryOverModal
+        open={carryOverOpen}
+        onClose={() => setCarryOverOpen(false)}
+        scope="picket_schedules"
+        academicYears={academicYears}
+        activeAcademicYear={activeAcademicYear}
+      />
 
       <NativeDialog
         open={confirmState !== null}

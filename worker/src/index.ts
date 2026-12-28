@@ -19,6 +19,13 @@ import {
   verifyLocationAction,
 } from './actions/attendance';
 import { loginAction, logoutAction, verifyKioskExitAction } from './actions/auth';
+import {
+  carryOverClassesAction,
+  carryOverPicketSchedulesAction,
+  carryOverPreviewAction,
+  carryOverStudentsAction,
+  carryOverTeachingSchedulesAction,
+} from './actions/carryOver';
 import { importExcelAction } from './actions/import';
 import {
   activateAcademicYearAction,
@@ -417,6 +424,7 @@ app.get('/api/teachers/:id/password', async (c) => {
   await guard(ctx, ['admin']);
   return revealTeacherPasswordAction(ctx, idParam(c, 'id', 'Guru tidak ditemukan.'));
 });
+app.get('/api/carry-over/preview', (c) => carryOverPreviewAction(c.get('ctx')));
 app.post('/api/attendance/scan', (c) => scanAction(c.get('ctx')));
 app.post('/api/location/verify', (c) => verifyLocationAction(c.get('ctx')));
 app.all('/api/*', (c) => {
@@ -585,6 +593,18 @@ app.post('/classes', async (c) => {
   return storeClassAction(ctx);
 });
 
+app.post('/classes/carry-over', async (c) => {
+  const ctx = c.get('ctx');
+  await guard(ctx, ['admin']);
+  return carryOverClassesAction(ctx);
+});
+
+app.post('/students/carry-over', async (c) => {
+  const ctx = c.get('ctx');
+  await guard(ctx, ['admin']);
+  return carryOverStudentsAction(ctx);
+});
+
 app.put('/classes/:id', async (c) => {
   const ctx = c.get('ctx');
   await guard(ctx, ['admin']);
@@ -607,6 +627,12 @@ app.post('/teaching-schedules', async (c) => {
   return storeScheduleAction(ctx);
 });
 
+app.post('/teaching-schedules/carry-over', async (c) => {
+  const ctx = c.get('ctx');
+  await guard(ctx, ['admin'], true);
+  return carryOverTeachingSchedulesAction(ctx);
+});
+
 app.put('/teaching-schedules/:id', async (c) => {
   const ctx = c.get('ctx');
   await guard(ctx, ['admin'], true);
@@ -623,6 +649,12 @@ app.post('/picket-schedules', async (c) => {
   const ctx = c.get('ctx');
   await guard(ctx, ['admin'], true);
   return storePicketScheduleAction(ctx);
+});
+
+app.post('/picket-schedules/carry-over', async (c) => {
+  const ctx = c.get('ctx');
+  await guard(ctx, ['admin'], true);
+  return carryOverPicketSchedulesAction(ctx);
 });
 
 app.put('/picket-schedules/day/:day', async (c) => {

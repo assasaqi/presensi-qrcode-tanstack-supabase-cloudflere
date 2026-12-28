@@ -142,13 +142,13 @@ export async function downloadLogo(ctx: Ctx, path: string): Promise<{ bytes: Uin
   return { bytes, mime: logoMimeType(path, data.type) };
 }
 
-/** Data URI logo untuk kop PDF (hanya PNG/JPEG yang didukung jsPDF). */
-export async function resolveLogoDataUri(
+/** Konversi gambar tersimpan menjadi data URI PNG/JPEG untuk PDF (jsPDF). */
+export async function resolveStoredImageDataUri(
   ctx: Ctx,
-  setting: SchoolSettingRow | null | undefined,
+  path: string | null | undefined,
 ): Promise<ExportLogo | null> {
-  if (!setting?.logo_path) return null;
-  const file = await downloadLogo(ctx, setting.logo_path);
+  if (!path || /^https?:\/\//i.test(path)) return null;
+  const file = await downloadLogo(ctx, path);
   if (!file) return null;
   const isPng = file.mime === 'image/png';
   const isJpeg = file.mime === 'image/jpeg' || file.mime === 'image/jpg';
@@ -157,4 +157,12 @@ export async function resolveLogoDataUri(
     dataUrl: `data:${isJpeg ? 'image/jpeg' : 'image/png'};base64,${toBase64(file.bytes)}`,
     format: isPng ? 'PNG' : 'JPEG',
   };
+}
+
+/** Data URI logo untuk kop PDF (hanya PNG/JPEG yang didukung jsPDF). */
+export async function resolveLogoDataUri(
+  ctx: Ctx,
+  setting: SchoolSettingRow | null | undefined,
+): Promise<ExportLogo | null> {
+  return resolveStoredImageDataUri(ctx, setting?.logo_path);
 }

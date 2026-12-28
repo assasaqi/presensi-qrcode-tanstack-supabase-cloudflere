@@ -1,3 +1,4 @@
+import { activeAcademicYearRow } from './context';
 import { getDb, chunk, selectAll } from './db';
 import { findHolidayOnDate } from './holiday';
 import { nowInTz, isoDayFromDate } from './time';
@@ -31,10 +32,14 @@ export async function generateForDate(env: Env, targetDate: string | null = null
     return { date: dateStr, skipped: true, reason: 'Dilewati karena bukan hari operasional sekolah.', createdCount: 0 };
   }
 
+  const activeYear = await activeAcademicYearRow(db);
+
   // Guru hanya wajib hadir (dan di-generate Alpa) jika punya jadwal mengajar di hari tersebut.
-  const scheduleTeacherIds = await selectAll<{ teacher_id: number }>(() =>
-    db.from('teaching_schedules').select('teacher_id').eq('day_of_week', isoDay).order('teacher_id').order('id') as never,
-  );
+  const scheduleTeacherIds = await selectAll<{ teacher_id: number }>(() => {
+    let q = db.from('teaching_schedules').select('teacher_id').eq('day_of_week', isoDay).order('teacher_id').order('id');
+    if (activeYear) q = q.eq('academic_year_id', activeYear.id);
+    return q as never;
+  });
   const scheduledSet = new Set(scheduleTeacherIds.map((r) => Number(r.teacher_id)));
 
   const [existing, activeTeachers, activeStudents] = await Promise.all([
@@ -42,7 +47,11 @@ export async function generateForDate(env: Env, targetDate: string | null = null
       db.from('attendances').select('attendable_type, attendable_id').eq('date', dateStr).order('id') as never,
     ),
     selectAll<{ id: number }>(() => db.from('teachers').select('id').eq('is_active', true).order('id') as never),
-    selectAll<{ id: number }>(() => db.from('students').select('id').eq('is_active', true).order('id') as never),
+    selectAll<{ id: number }>(() => {
+      let q = db.from('students').select('id').eq('is_active', true).order('id');
+      if (activeYear) q = q.eq('academic_year_id', activeYear.id);
+      return q as never;
+    }),
   ]);
 
   const existingTeachers = new Set(existing.filter((r) => r.attendable_type === 'teacher').map((r) => Number(r.attendable_id)));

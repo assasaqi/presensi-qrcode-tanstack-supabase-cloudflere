@@ -1,9 +1,10 @@
-import QRCode from 'qrcode';
+import { renderQrCodeDataUrl } from '../services/qrCodeRender';
 import {
   ArrowsClockwise,
   CaretLeft,
   CaretRight,
   CheckCircle,
+  ClockCounterClockwise,
   DownloadSimple,
   Eye,
   EyeSlash,
@@ -18,6 +19,7 @@ import {
   UserPlus,
 } from '@phosphor-icons/react';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { CarryOverModal } from '../components/CarryOverModal';
 import { NativeDialog } from '../components/NativeDialog';
 import { PhotoUploadField } from '../components/PhotoUploadField';
 import { QrCodeImage } from '../components/QrCodeImage';
@@ -212,6 +214,7 @@ export default function MasterDataPage() {
   const [cardClassId, setCardClassId] = useState<string>(classes[0]?.id ? String(classes[0].id) : 'all');
   const [confirmState, setConfirmState] = useState<ConfirmActionState | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [carryOverScope, setCarryOverScope] = useState<'classes' | 'students' | null>(null);
   const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
   const [printQrCodes, setPrintQrCodes] = useState<Record<string, string>>({});
   const [studentSort, setStudentSort] = useState<SortState<'name' | 'nisn' | 'gender' | 'className' | 'status'>>(null);
@@ -619,6 +622,13 @@ export default function MasterDataPage() {
 
   const effectiveCardTarget = isWali ? 'student' : cardTarget;
 
+  const initialsOf = (name: string) => {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  };
+
   const cardEntities = useMemo(() => {
     if (effectiveCardTarget === 'teacher') {
       return teachers
@@ -626,8 +636,9 @@ export default function MasterDataPage() {
         .map((t) => ({
           id: t.id,
           name: t.name,
-          identifier: t.nip ? `PegID ${t.nip}` : 'Guru',
+          identifier: t.nip ? `PegID ${t.nip}` : t.nuptk ? `NUPTK ${t.nuptk}` : 'Guru Aktif',
           sub: t.position,
+          photoUrl: t.photoUrl,
           qrToken: t.qrToken,
           badge: 'KARTU GURU',
         }));
@@ -637,12 +648,13 @@ export default function MasterDataPage() {
       .map((s) => ({
         id: s.id,
         name: s.name,
-        identifier: s.nisn ? `NISN ${s.nisn}` : 'Siswa Aktif',
-        sub: `Kelas ${classMap.get(s.classId)?.name ?? '-'}`,
+        identifier: s.nisn ? `NISN ${s.nisn}` : s.nis ? `NIS ${s.nis}` : 'Siswa Aktif',
+        sub: '',
+        photoUrl: s.photoUrl,
         qrToken: s.qrToken,
         badge: 'KARTU PELAJAR',
       }));
-  }, [effectiveCardTarget, cardClassId, teachers, students, classMap]);
+  }, [effectiveCardTarget, cardClassId, teachers, students]);
 
   // Siapkan QR resolusi cetak sebelum dialog cetak bawaan browser dibuka.
   useEffect(() => {
@@ -656,10 +668,9 @@ export default function MasterDataPage() {
     Promise.all(
       tokens.map(async (token) => {
         try {
-          const url = await QRCode.toDataURL(token, {
-            width: 320,
-            margin: 1,
-            errorCorrectionLevel: 'M',
+          const url = await renderQrCodeDataUrl(token, {
+            size: 320,
+            logoUrl: schoolSetting?.logoUrl,
           });
           return [token, url] as const;
         } catch {
@@ -673,7 +684,7 @@ export default function MasterDataPage() {
     return () => {
       cancelled = true;
     };
-  }, [printPreviewOpen, cardEntities]);
+  }, [printPreviewOpen, cardEntities, schoolSetting?.logoUrl]);
 
   const printQrReady =
     printPreviewOpen &&
@@ -713,6 +724,18 @@ export default function MasterDataPage() {
 
           {!isWali && tab === 'students' && (
             <div className="page-actions panel-table-actions no-print">
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setCarryOverScope('students')}
+                aria-label="Tarik Data Siswa dari periode lama"
+                title="Tarik Data dari periode sebelumnya"
+              >
+                <md-ripple />
+                <ClockCounterClockwise size={16} className="icon-indigo" aria-hidden="true" />
+                <span>Tarik Data</span>
+              </button>
+
               <a
                 href="/import-template/students"
                 className="btn btn-sm"
@@ -805,6 +828,18 @@ export default function MasterDataPage() {
 
           {!isWali && tab === 'classes' && (
             <div className="page-actions panel-table-actions no-print">
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setCarryOverScope('classes')}
+                aria-label="Tarik Data Kelas dari periode lama"
+                title="Tarik Data dari periode sebelumnya"
+              >
+                <md-ripple />
+                <ClockCounterClockwise size={16} className="icon-indigo" aria-hidden="true" />
+                <span>Tarik Data</span>
+              </button>
+
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -1371,29 +1406,80 @@ export default function MasterDataPage() {
                 <div className="qr-card-grid">
                   {cardEntities.map((card) => (
                     <div key={`${effectiveCardTarget}-${card.id}`} className="qr-card-item">
-                      <article className="qr-id-card">
-                        <div className="qr-id-card-banner">
-                          <span>{schoolSetting?.name || 'PresensiQR'}</span>
-                          <span>{card.badge}</span>
-                        </div>
-                        <div className="qr-id-card-body">
-                          <div className="qr-id-card-qr">
-                            <QrCodeImage value={card.qrToken} size={118} label={`QR ${card.name}`} />
+                      <div className="qr-card-pair">
+                        <article className="qr-id-card" aria-label={`Kartu depan ${card.name}`}>
+                          <div className="qr-id-card-banner qr-id-card-banner-single">
+                            <span>{schoolSetting?.name || 'PresensiQR'}</span>
                           </div>
-                          <div className="qr-id-card-meta">
-                            <div className="qr-id-card-name">{card.name}</div>
-                            <div className="qr-id-card-sub">{card.sub}</div>
-                            <div className="qr-id-card-id mono">{card.identifier}</div>
+                          <div className="qr-id-card-body qr-id-card-body-front">
+                            <div className="qr-id-card-photo">
+                              {card.photoUrl ? (
+                                <img src={card.photoUrl} alt={`Foto ${card.name}`} />
+                              ) : (
+                                <span className="qr-id-card-avatar" aria-hidden="true">
+                                  {initialsOf(card.name)}
+                                </span>
+                              )}
+                            </div>
+                            <div className="qr-id-card-meta">
+                              <div
+                                className={`qr-id-card-name${
+                                  card.name.length > 28
+                                    ? ' is-compact-xl'
+                                    : card.name.length > 21
+                                      ? ' is-compact'
+                                      : ''
+                                }`}
+                              >
+                                {card.name}
+                              </div>
+                              {card.sub && (
+                                <div
+                                  className={`qr-id-card-sub${
+                                    card.sub.length > 28
+                                      ? ' is-compact-xl'
+                                      : card.sub.length > 19
+                                        ? ' is-compact'
+                                        : ''
+                                  }`}
+                                >
+                                  {card.sub}
+                                </div>
+                              )}
+                              <div className="qr-id-card-id mono">{card.identifier}</div>
+                            </div>
                           </div>
-                        </div>
-                        <div className="qr-id-card-foot">Pindai kartu ini di perangkat PresensiQR</div>
-                      </article>
+                        </article>
+
+                        <article className="qr-id-card" aria-label={`Kartu belakang QR ${card.name}`}>
+                          <div className="qr-id-card-banner">
+                            <span>{schoolSetting?.name || 'PresensiQR'}</span>
+                            <span>{card.badge}</span>
+                          </div>
+                          <div className="qr-id-card-body">
+                            <div className="qr-id-card-qr">
+                              <QrCodeImage
+                                value={card.qrToken}
+                                size={126}
+                                label={`QR ${card.name}`}
+                                logoUrl={schoolSetting?.logoUrl}
+                              />
+                            </div>
+                            <div className="qr-id-card-meta">
+                              <div className="qr-id-card-name">{card.name}</div>
+                              <div className="qr-id-card-id mono">{card.identifier}</div>
+                            </div>
+                          </div>
+                          <div className="qr-id-card-foot">Pindai kartu ini di perangkat PresensiQR</div>
+                        </article>
+                      </div>
+
                       {!isWali && (
                         <div className="qr-id-card-actions no-print">
                           <button
                             type="button"
                             className="btn btn-sm"
-                            title="Unduh kartu QR dalam format JPG"
+                            title="Unduh kartu sisi depan (foto & identitas) format JPG"
                             onClick={() =>
                               void downloadQrCardImage({
                                 schoolName: schoolSetting?.name ?? 'PresensiQR',
@@ -1402,13 +1488,37 @@ export default function MasterDataPage() {
                                 subtitle: card.sub,
                                 metaLabel: card.identifier,
                                 qrToken: card.qrToken,
+                                photoUrl: card.photoUrl,
+                                side: 'front',
                                 filename: `kartu-qr-${effectiveCardTarget}-${card.id}`,
                                 format: 'jpeg',
                               })
                             }
                           >
                             <DownloadSimple size={14} className="icon-teal" aria-hidden="true" />
-                            <span>Unduh JPG</span>
+                            <span>Depan JPG</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            title="Unduh kartu sisi belakang (QR code) format JPG"
+                            onClick={() =>
+                              void downloadQrCardImage({
+                                schoolName: schoolSetting?.name ?? 'PresensiQR',
+                                schoolLogoUrl: schoolSetting?.logoUrl,
+                                title: card.badge,
+                                name: card.name,
+                                subtitle: card.sub,
+                                metaLabel: card.identifier,
+                                qrToken: card.qrToken,
+                                side: 'back',
+                                filename: `kartu-qr-${effectiveCardTarget}-${card.id}`,
+                                format: 'jpeg',
+                              })
+                            }
+                          >
+                            <DownloadSimple size={14} className="icon-teal" aria-hidden="true" />
+                            <span>Belakang JPG</span>
                           </button>
                           <button
                             type="button"
@@ -1450,26 +1560,71 @@ export default function MasterDataPage() {
 
         {printPreviewOpen && (
           <>
-            <style>{`@page { size: A4 portrait; margin: 10mm 9mm; }`}</style>
+            <style>{`@page { size: A4 portrait; margin: 0; }`}</style>
             <div className="print-only-qr-cards" aria-hidden="true">
               {cardEntities.map((card) => (
-                <article key={`print-${effectiveCardTarget}-${card.id}`} className="print-qr-card">
-                  <div className="print-qr-card-banner">
-                    <span>{schoolSetting?.name || 'PresensiQR'}</span>
-                    <span>{card.badge}</span>
-                  </div>
-                  <div className="print-qr-card-body">
-                    <div className="print-qr-card-qr">
-                      <img src={printQrCodes[card.qrToken]} alt={`QR ${card.name}`} />
+                <div key={`print-pair-${effectiveCardTarget}-${card.id}`} className="print-qr-card-pair">
+                  <article className="print-qr-card">
+                    <div className="print-qr-card-banner print-qr-card-banner-single">
+                      <span>{schoolSetting?.name || 'PresensiQR'}</span>
                     </div>
-                    <div className="print-qr-card-info">
-                      <div className="print-qr-card-name">{card.name}</div>
-                      <div className="print-qr-card-sub">{card.sub}</div>
-                      <div className="print-qr-card-id mono">{card.identifier}</div>
+                    <div className="print-qr-card-body print-qr-card-body-front">
+                      <div className="print-qr-card-photo">
+                        {card.photoUrl ? (
+                          <img src={card.photoUrl} alt={`Foto ${card.name}`} />
+                        ) : (
+                          <span className="print-qr-card-avatar" aria-hidden="true">
+                            {initialsOf(card.name)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="print-qr-card-info">
+                        <div
+                          className={`print-qr-card-name${
+                            card.name.length > 28
+                              ? ' is-compact-xl'
+                              : card.name.length > 21
+                                ? ' is-compact'
+                                : ''
+                          }`}
+                        >
+                          {card.name}
+                        </div>
+                        {card.sub && (
+                          <div
+                            className={`print-qr-card-sub${
+                              card.sub.length > 28
+                                ? ' is-compact-xl'
+                                : card.sub.length > 19
+                                  ? ' is-compact'
+                                  : ''
+                            }`}
+                          >
+                            {card.sub}
+                          </div>
+                        )}
+                        <div className="print-qr-card-id mono">{card.identifier}</div>
+                      </div>
                     </div>
-                  </div>
-                  <div className="print-qr-card-foot">Pindai kartu ini di perangkat PresensiQR</div>
-                </article>
+                  </article>
+
+                  <article className="print-qr-card">
+                    <div className="print-qr-card-banner">
+                      <span>{schoolSetting?.name || 'PresensiQR'}</span>
+                      <span>{card.badge}</span>
+                    </div>
+                    <div className="print-qr-card-body">
+                      <div className="print-qr-card-qr">
+                        <img src={printQrCodes[card.qrToken]} alt={`QR ${card.name}`} />
+                      </div>
+                      <div className="print-qr-card-info">
+                        <div className="print-qr-card-name">{card.name}</div>
+                        <div className="print-qr-card-id mono">{card.identifier}</div>
+                      </div>
+                    </div>
+                    <div className="print-qr-card-foot">Pindai kartu ini di perangkat PresensiQR</div>
+                  </article>
+                </div>
               ))}
             </div>
           </>
@@ -2034,6 +2189,14 @@ export default function MasterDataPage() {
           </button>
         </div>
       </NativeDialog>
+
+      <CarryOverModal
+        open={carryOverScope !== null}
+        onClose={() => setCarryOverScope(null)}
+        scope={carryOverScope ?? 'classes'}
+        academicYears={academicYears}
+        activeAcademicYear={activeAcademicYear}
+      />
 
       <NativeDialog
         open={importError !== null}

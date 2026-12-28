@@ -37,6 +37,21 @@ const WEEKDAYS = [
   { id: 7, label: 'Minggu' },
 ];
 
+const ACADEMIC_YEAR_OPTIONS = ['2025/2026', '2026/2027', '2027/2028'] as const;
+
+function defaultAcademicYearDates(name: string, semester: 'ganjil' | 'genap'): {
+  start_date: string;
+  end_date: string;
+} {
+  const match = /^(\d{4})\s*\/\s*(\d{4})$/.exec(name.trim());
+  const startYear = match ? Number(match[1]) : 2026;
+  const endYear = match ? Number(match[2]) : startYear + 1;
+  if (semester === 'ganjil') {
+    return { start_date: `${startYear}-07-13`, end_date: `${startYear}-12-20` };
+  }
+  return { start_date: `${endYear}-01-04`, end_date: `${endYear}-06-19` };
+}
+
 const TAB_ROUTES: Record<SettingsTab, string> = {
   school: '/settings/school',
   operational: '/settings/operational',
@@ -709,7 +724,7 @@ export default function SettingsPage() {
                                   onClick: () =>
                                     setConfirmState({
                                       title: 'Aktifkan Tahun Ajaran',
-                                      message: `Ubah periode aktif menjadi ${y.name} (${y.semester === 'genap' ? 'Genap' : 'Ganjil'})? Rombel aktif dan cakupan Wali Kelas akan mengikuti periode ini.`,
+                                      message: `Ubah periode aktif menjadi ${y.name} (${y.semester === 'genap' ? 'Genap' : 'Ganjil'})? Data Kelas, Data Siswa, Jadwal Mengajar, dan Jadwal Piket pada periode baru akan mulai kosong dan dapat ditarik dari periode lama lewat tombol Tarik Data.`,
                                       confirmLabel: 'Aktifkan Periode',
                                       onConfirm: () => void mutate('POST', `/academic-years/${y.id}/activate`, {}),
                                     }),
@@ -1357,14 +1372,28 @@ export default function SettingsPage() {
             <div className="grid-2">
               <div className="field">
                 <label htmlFor="ay-name">Tahun Ajaran</label>
-                <input
+                <select
                   id="ay-name"
-                  type="text"
                   className="control-input num"
                   value={yearForm.data.name}
-                  onChange={(e) => yearForm.setData('name', e.target.value)}
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    const dates = defaultAcademicYearDates(nextName, yearForm.data.semester);
+                    yearForm.setData({
+                      ...yearForm.data,
+                      name: nextName,
+                      ...dates,
+                    });
+                  }}
                   required
-                />
+                >
+                  {ACADEMIC_YEAR_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+                {yearForm.errors.name && <span className="error-msg">{yearForm.errors.name}</span>}
               </div>
               <div className="field">
                 <label htmlFor="ay-sem">Semester</label>
@@ -1372,7 +1401,15 @@ export default function SettingsPage() {
                   id="ay-sem"
                   className="control-input"
                   value={yearForm.data.semester}
-                  onChange={(e) => yearForm.setData('semester', e.target.value as 'ganjil' | 'genap')}
+                  onChange={(e) => {
+                    const nextSemester = e.target.value as 'ganjil' | 'genap';
+                    const dates = defaultAcademicYearDates(yearForm.data.name, nextSemester);
+                    yearForm.setData({
+                      ...yearForm.data,
+                      semester: nextSemester,
+                      ...dates,
+                    });
+                  }}
                 >
                   <option value="ganjil">Ganjil</option>
                   <option value="genap">Genap</option>

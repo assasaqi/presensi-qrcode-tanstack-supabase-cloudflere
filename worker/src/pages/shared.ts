@@ -111,6 +111,19 @@ export async function loadClasses(
   return sortClasses(rows);
 }
 
+/** Daftar tahun ajaran urut status aktif lalu terbaru. */
+export async function loadAcademicYears(ctx: Ctx, activeOnly = false): Promise<AcademicYearRow[]> {
+  return selectAll<AcademicYearRow>(() => {
+    let q = ctx.db.from('academic_years').select('*');
+    if (activeOnly) {
+      q = q.eq('is_active', true).order('id');
+    } else {
+      q = q.order('is_active', { ascending: false }).order('id', { ascending: false });
+    }
+    return q as never;
+  });
+}
+
 /** Semua guru urut nama (dipakai Kiosk, Dashboard, Laporan). */
 export async function loadTeachers(ctx: Ctx): Promise<TeacherRow[]> {
   return selectAll<TeacherRow>(() => ctx.db.from('teachers').select('*').order('name').order('id') as never);

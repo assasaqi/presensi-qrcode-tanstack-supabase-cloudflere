@@ -1,4 +1,4 @@
-import type { Ctx } from '../context';
+import { activeAcademicYearRow, type Ctx } from '../context';
 import { chunk, selectAll } from '../db';
 import { findHolidaysInRange, holidayEndDate } from '../holiday';
 import { dateStr, daysInMonth, formatDateId, formatMonthId, isoDayFromDate, monthRange } from '../time';
@@ -168,8 +168,10 @@ export async function buildDailyExportDataset(ctx: Ctx, target: 'teacher' | 'stu
     );
     entities = teachers.map((t) => ({ id: Number(t.id), name: t.name, position: t.position }));
   } else {
+    const activeYear = await activeAcademicYearRow(ctx.db);
     const students = await selectAll<StudentRow>(() => {
       let q = ctx.db.from('students').select('*').eq('is_active', true).order('name').order('id');
+      if (activeYear) q = q.eq('academic_year_id', activeYear.id);
       if (classId) q = q.eq('class_id', classId);
       return q as never;
     });

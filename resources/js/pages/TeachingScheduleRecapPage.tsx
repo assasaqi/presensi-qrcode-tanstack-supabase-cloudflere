@@ -73,7 +73,7 @@ export default function TeachingScheduleRecapPage() {
   return (
     <>
       <Head title="Rekap Jadwal Mengajar" />
-      <style>{`@page { size: A4 portrait; margin: 12mm; }`}</style>
+      <style>{`@page { size: A4 portrait; margin: 0; }`}</style>
 
       <div className="report-page">
         <PrintReportHeader

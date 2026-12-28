@@ -1,4 +1,4 @@
-import { getSetting, type Ctx } from './context';
+import { activeAcademicYearRow, getSetting, type Ctx } from './context';
 import { findHolidayOnDate } from './holiday';
 import { nowInTz } from './time';
 import type {
@@ -88,13 +88,17 @@ export async function processScan(
   const currentTime = now.time;
   const dayOfWeek = now.isoDay;
 
+  const activeYear = await activeAcademicYearRow(db);
+
   // Langkah 1: identifikasi entitas dari token QR
   const teacherRes = await db.from('teachers').select('*').eq('qr_token', token).maybeSingle();
   const teacher = (teacherRes.data as TeacherRow | null) ?? null;
   let student: StudentRow | null = null;
   let className: string | null = null;
   if (!teacher) {
-    const studentRes = await db.from('students').select('*').eq('qr_token', token).maybeSingle();
+    let studentQ = db.from('students').select('*').eq('qr_token', token);
+    if (activeYear) studentQ = studentQ.eq('academic_year_id', activeYear.id);
+    const studentRes = await studentQ.limit(1).maybeSingle();
     student = (studentRes.data as StudentRow | null) ?? null;
     if (student) {
       const cls = await db.from('classes').select('name').eq('id', student.class_id).maybeSingle();
@@ -175,18 +179,20 @@ export async function processScan(
 
   // Langkah 3b: jika sekolah/guru sudah memakai jadwal mengajar, tolak scan guru di hari tanpa jadwal mengajar/piket.
   if (entityType === 'teacher') {
-    const anyTeachRes = await db.from('teaching_schedules').select('id, day_of_week').eq('teacher_id', entityId);
+    let teachQ = db.from('teaching_schedules').select('id, day_of_week').eq('teacher_id', entityId);
+    if (activeYear) teachQ = teachQ.eq('academic_year_id', activeYear.id);
+    const anyTeachRes = await teachQ;
     const anyTeachRows = (anyTeachRes.data ?? []) as { id: number; day_of_week: number }[];
     if (anyTeachRows.length > 0) {
       const hasTeachToday = anyTeachRows.some((r) => Number(r.day_of_week) === dayOfWeek);
       if (!hasTeachToday) {
-        const picketTodayRes = await db
+        let picketQ = db
           .from('teacher_picket_schedules')
           .select('id')
           .eq('teacher_id', entityId)
-          .eq('day_of_week', dayOfWeek)
-          .limit(1)
-          .maybeSingle();
+          .eq('day_of_week', dayOfWeek);
+        if (activeYear) picketQ = picketQ.eq('academic_year_id', activeYear.id);
+        const picketTodayRes = await picketQ.limit(1).maybeSingle();
         if (!picketTodayRes.data) {
           return {
             httpStatus: 422,

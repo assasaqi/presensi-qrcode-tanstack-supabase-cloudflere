@@ -493,7 +493,10 @@ export async function activateAcademicYearAction(ctx: Ctx, yearId: number): Prom
   if (resetErr) throw new Error(resetErr.message);
   const { error } = await ctx.db.from('academic_years').update({ is_active: true, updated_at: nowIso }).eq('id', yearId);
   if (error) throw new Error(error.message);
-  return flashSuccess(ctx, `Tahun ajaran ${year.name} (${year.semester}) diaktifkan.`);
+  return flashSuccess(
+    ctx,
+    `Tahun ajaran ${year.name} (${year.semester}) diaktifkan. Gunakan fitur Tarik Data jika ingin menyalin data dari periode sebelumnya.`,
+  );
 }
 
 // =====================================================================
@@ -930,6 +933,7 @@ interface StudentInput {
   name: string;
   gender: 'L' | 'P';
   classId: number;
+  academicYearId: number;
   parentPhone: string;
   isActive: boolean;
   isActiveProvided: boolean;
@@ -955,16 +959,21 @@ async function validateStudentInput(ctx: Ctx, data: Data, ignoreId: number | nul
   if (parentPhone.length > 30) errors.parent_phone = 'Nomor HP orang tua maksimal 30 karakter.';
   if (Object.keys(errors).length > 0) failure(errors);
 
-  const { data: cls, error: clsErr } = await ctx.db.from('classes').select('id').eq('id', classId).maybeSingle();
+  const { data: cls, error: clsErr } = await ctx.db
+    .from('classes')
+    .select('id, academic_year_id')
+    .eq('id', classId)
+    .maybeSingle();
   if (clsErr) throw new Error(clsErr.message);
   if (!cls) failure({ class_id: 'Kelas tidak ditemukan.' });
+  const academicYearId = Number((cls as { id: number; academic_year_id: number }).academic_year_id);
 
   if (nisn !== '') {
-    let q = ctx.db.from('students').select('id').eq('nisn', nisn);
+    let q = ctx.db.from('students').select('id').eq('academic_year_id', academicYearId).eq('nisn', nisn);
     if (ignoreId !== null) q = q.neq('id', ignoreId);
     const { data: dup, error } = await q.limit(1);
     if (error) throw new Error(error.message);
-    if ((dup ?? []).length > 0) failure({ nisn: 'NISN sudah terdaftar.' });
+    if ((dup ?? []).length > 0) failure({ nisn: 'NISN sudah terdaftar pada tahun ajaran ini.' });
   }
 
   return {
@@ -973,6 +982,7 @@ async function validateStudentInput(ctx: Ctx, data: Data, ignoreId: number | nul
     name,
     gender: gender as 'L' | 'P',
     classId: classId as number,
+    academicYearId,
     parentPhone,
     isActive: has(data, 'is_active') ? boolOr(data.is_active, true) : true,
     isActiveProvided: has(data, 'is_active'),
@@ -988,6 +998,7 @@ export async function storeStudentAction(ctx: Ctx): Promise<Response> {
   const nowIso = NOW();
   const qrToken = await generateUniqueQrToken(ctx, 'students', 'STD');
   const { error } = await ctx.db.from('students').insert({
+    academic_year_id: input.academicYearId,
     nisn: input.nisn === '' ? null : input.nisn,
     nis: input.nis === '' ? null : input.nis,
     name: input.name,
@@ -1002,7 +1013,7 @@ export async function storeStudentAction(ctx: Ctx): Promise<Response> {
   });
   if (error) {
     await removeStoredMedia(ctx, uploadedPath);
-    if ((error as { code?: string }).code === '23505') failure({ nisn: 'NISN sudah terdaftar.' });
+    if ((error as { code?: string }).code === '23505') failure({ nisn: 'NISN sudah terdaftar pada tahun ajaran ini.' });
     throw new Error(error.message);
   }
   return flashSuccess(ctx, `Siswa ${input.name} berhasil ditambahkan beserta QR token.`);
@@ -1025,6 +1036,7 @@ export async function updateStudentAction(ctx: Ctx, studentId: number): Promise<
   const { error } = await ctx.db
     .from('students')
     .update({
+      academic_year_id: input.academicYearId,
       nisn: input.nisn === '' ? null : input.nisn,
       nis: has(data, 'nis') ? (input.nis === '' ? null : input.nis) : student.nis,
       name: input.name,
@@ -1038,7 +1050,7 @@ export async function updateStudentAction(ctx: Ctx, studentId: number): Promise<
     .eq('id', studentId);
   if (error) {
     await removeStoredMedia(ctx, newPath);
-    if ((error as { code?: string }).code === '23505') failure({ nisn: 'NISN sudah terdaftar.' });
+    if ((error as { code?: string }).code === '23505') failure({ nisn: 'NISN sudah terdaftar pada tahun ajaran ini.' });
     throw new Error(error.message);
   }
   if (oldPath && oldPath !== nextPhotoPath) await removeStoredMedia(ctx, oldPath);

@@ -1,4 +1,4 @@
-import { HttpError, requireUser, type Ctx } from '../context';
+import { activeAcademicYearRow, HttpError, requireUser, type Ctx } from '../context';
 import { DAY_LABELS } from '../time';
 import type { TeacherPicketScheduleRow } from '../types';
 import { arrayValue, failure, intOrNull, isHHmm, readBody, text, timeToMinutes, type Data } from '../validate';
@@ -145,8 +145,11 @@ export async function storePicketScheduleAction(ctx: Ctx): Promise<Response> {
   await requireUser(ctx, ['admin'], true);
   const { data } = await readBody(ctx);
   const input = await validatePicketInput(ctx, data);
+  const activeYear = await activeAcademicYearRow(ctx.db);
+  const academicYearId = activeYear ? Number(activeYear.id) : null;
   const nowIso = new Date().toISOString();
   const rows = input.teacherIds.map((teacherId) => ({
+    academic_year_id: academicYearId,
     teacher_id: teacherId,
     day_of_week: input.dayOfWeek,
     jam_masuk: input.jamMasuk,
@@ -209,9 +212,17 @@ export async function updatePicketScheduleAction(ctx: Ctx, id: number): Promise<
     throw new Error(error.message);
   }
 
+  const activeYear = await activeAcademicYearRow(ctx.db);
   const extraTeacherIds = input.teacherIds.filter((tid) => tid !== primaryTeacherId);
   if (extraTeacherIds.length > 0) {
+    const academicYearId =
+      existing.academic_year_id != null
+        ? Number(existing.academic_year_id)
+        : activeYear
+          ? Number(activeYear.id)
+          : null;
     const extraRows = extraTeacherIds.map((teacherId) => ({
+      academic_year_id: academicYearId,
       teacher_id: teacherId,
       day_of_week: input.dayOfWeek,
       jam_masuk: input.jamMasuk,
@@ -257,11 +268,15 @@ export async function syncPicketDayAction(ctx: Ctx, origDay: number): Promise<Re
   const input = await validatePicketInput(ctx, data);
   const nowIso = new Date().toISOString();
 
-  const { data: existingRows, error: fetchErr } = await ctx.db
+  const activeYear = await activeAcademicYearRow(ctx.db);
+  const academicYearId = activeYear ? Number(activeYear.id) : null;
+  let fetchQuery = ctx.db
     .from('teacher_picket_schedules')
     .select('id, teacher_id')
     .eq('day_of_week', origDay)
     .order('id');
+  if (academicYearId !== null) fetchQuery = fetchQuery.eq('academic_year_id', academicYearId);
+  const { data: existingRows, error: fetchErr } = await fetchQuery;
   if (fetchErr) throw new Error(fetchErr.message);
 
   const existing = (existingRows ?? []) as Array<{ id: number; teacher_id: number }>;
@@ -297,6 +312,7 @@ export async function syncPicketDayAction(ctx: Ctx, origDay: number): Promise<Re
   const newTeacherIds = input.teacherIds.filter((tid) => !keptTeacherIds.has(tid));
   if (newTeacherIds.length > 0) {
     const newRows = newTeacherIds.map((teacherId) => ({
+      academic_year_id: academicYearId,
       teacher_id: teacherId,
       day_of_week: input.dayOfWeek,
       jam_masuk: input.jamMasuk,
@@ -319,7 +335,10 @@ export async function destroyPicketDayAction(ctx: Ctx, day: number): Promise<Res
   if (!Number.isInteger(day) || day < 1 || day > 7) {
     throw new HttpError(404, 'Hari jadwal piket tidak ditemukan.');
   }
-  const { error } = await ctx.db.from('teacher_picket_schedules').delete().eq('day_of_week', day);
+  const activeYear = await activeAcademicYearRow(ctx.db);
+  let q = ctx.db.from('teacher_picket_schedules').delete().eq('day_of_week', day);
+  if (activeYear) q = q.eq('academic_year_id', activeYear.id);
+  const { error } = await q;
   if (error) throw new Error(error.message);
   return flashSuccess(ctx, `Jadwal piket hari ${DAY_LABELS[day] ?? '-'} berhasil dihapus.`);
 }

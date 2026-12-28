@@ -311,7 +311,7 @@ export default function MonthlyReportPage() {
       <div className={`report-page monthly-report-page${printTarget ? ' print-preview-active' : ''}`}>
         {printTarget && (printTarget.type === 'teacher' ? printTeacherPages.length > 0 : filteredEntities.length > 0) && (
           <>
-            <style>{`@page { size: A4 ${printTarget.type === 'student' ? 'landscape' : 'portrait'}; margin: 12mm; }`}</style>
+            <style>{`@page { size: A4 ${printTarget.type === 'student' ? 'landscape' : 'portrait'}; margin: 0; }`}</style>
 
             {printTarget.type === 'teacher' &&
               printTeacherPages.map((page) => (

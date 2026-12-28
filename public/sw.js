@@ -1,4 +1,4 @@
-const CACHE_NAME = 'presensiqr-shell-v8';
+const CACHE_NAME = 'presensiqr-shell-v9';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.webmanifest',

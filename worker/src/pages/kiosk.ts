@@ -1,4 +1,4 @@
-import { getSetting, type Ctx } from '../context';
+import { activeAcademicYearRow, getSetting, type Ctx } from '../context';
 import { selectAll } from '../db';
 import { findHolidaysInRange } from '../holiday';
 import {
@@ -49,11 +49,16 @@ export async function renderKiosk(ctx: Ctx): Promise<Record<string, unknown>> {
   const setting = await getSetting(ctx);
   const today = nowInTz(setting.timezone).date;
   const isStudentPicketOnly = user.role !== 'admin' && user.role !== 'piket' && user.isStudentPicketToday;
+  const activeYear = await activeAcademicYearRow(ctx.db);
 
   const [teachers, classes, students, attendances, rulesRes, holidays] = await Promise.all([
     isStudentPicketOnly ? Promise.resolve([]) : loadTeachers(ctx),
-    loadClasses(ctx, { withTeacher: false }),
-    selectAll<StudentRow>(() => ctx.db.from('students').select('*').order('name').order('id') as never),
+    loadClasses(ctx, { withTeacher: false, activeYearOnly: true }),
+    selectAll<StudentRow>(() => {
+      let q = ctx.db.from('students').select('*').order('name').order('id');
+      if (activeYear) q = q.eq('academic_year_id', activeYear.id);
+      return q as never;
+    }),
     getTodayAttendances(ctx, today, user),
     ctx.db.from('attendance_rules').select('*').order('id'),
     findHolidaysInRange(ctx.db, today, today),

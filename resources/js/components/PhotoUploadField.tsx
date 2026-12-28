@@ -39,6 +39,7 @@ export function PhotoUploadField({
       const result = await compressImageFile(picked, {
         maxDimension: 800,
         maxBytes: 240 * 1024,
+        mimeType: 'image/jpeg',
       });
       onChange({ file: result.file, photoUrl: '', removed: false });
     } catch (err) {

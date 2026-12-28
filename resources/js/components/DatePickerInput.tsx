@@ -19,6 +19,8 @@ export function useAnchoredPopover(onOpen?: () => void) {
   const anchorName = `--picker-anchor-${safeId}`;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export function useAnchoredPopover(onOpen?: () => void) {
       setIsOpen(open);
 
       if (open) {
-        onOpen?.();
+        onOpenRef.current?.();
         const supportsAnchor =
           typeof CSS !== 'undefined' &&
           typeof CSS.supports === 'function' &&
@@ -54,7 +56,7 @@ export function useAnchoredPopover(onOpen?: () => void) {
 
     pop.addEventListener('toggle', handleToggle);
     return () => pop.removeEventListener('toggle', handleToggle);
-  }, [onOpen]);
+  }, []);
 
   const closePopover = () => {
     const pop = popoverRef.current as (HTMLDivElement & { hidePopover?: () => void }) | null;

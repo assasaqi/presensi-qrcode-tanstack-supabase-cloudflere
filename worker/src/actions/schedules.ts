@@ -1,4 +1,4 @@
-import { HttpError, requireUser, type Ctx } from '../context';
+import { activeAcademicYearRow, HttpError, requireUser, type Ctx } from '../context';
 import { DAY_LABELS } from '../time';
 import type { TeachingScheduleRow } from '../types';
 import { arrayValue, failure, intOrNull, readBody, text, type Data } from '../validate';
@@ -88,7 +88,12 @@ async function validateScheduleInput(ctx: Ctx, data: Data): Promise<ScheduleInpu
   };
 }
 
-async function ensureNoConflicts(ctx: Ctx, data: ScheduleInput, ignoreId: number | null): Promise<void> {
+async function ensureNoConflicts(
+  ctx: Ctx,
+  data: ScheduleInput,
+  academicYearId: number | null,
+  ignoreId: number | null,
+): Promise<void> {
   const candidateSlots = parseJamSlots(data.jamKe);
   if (candidateSlots.length === 0) return;
 
@@ -109,6 +114,7 @@ async function ensureNoConflicts(ctx: Ctx, data: ScheduleInput, ignoreId: number
     .from('teaching_schedules')
     .select('*, teachers!teacher_id(name)')
     .eq('day_of_week', data.dayOfWeek);
+  if (academicYearId !== null) query = query.eq('academic_year_id', academicYearId);
   if (ignoreId !== null) query = query.neq('id', ignoreId);
   const { data: rows, error } = await query.order('id');
   if (error) throw new Error(error.message);
@@ -151,9 +157,12 @@ export async function storeScheduleAction(ctx: Ctx): Promise<Response> {
   await requireUser(ctx, ['admin'], true);
   const { data } = await readBody(ctx);
   const input = await validateScheduleInput(ctx, data);
-  await ensureNoConflicts(ctx, input, null);
+  const activeYear = await activeAcademicYearRow(ctx.db);
+  const academicYearId = activeYear ? Number(activeYear.id) : null;
+  await ensureNoConflicts(ctx, input, academicYearId, null);
   const nowIso = new Date().toISOString();
   const { error } = await ctx.db.from('teaching_schedules').insert({
+    academic_year_id: academicYearId,
     teacher_id: input.teacherId,
     day_of_week: input.dayOfWeek,
     mapel: input.mapel,
@@ -170,13 +179,21 @@ export async function storeScheduleAction(ctx: Ctx): Promise<Response> {
 /** PUT /teaching-schedules/:id */
 export async function updateScheduleAction(ctx: Ctx, scheduleId: number): Promise<Response> {
   await requireUser(ctx, ['admin'], true);
-  await findSchedule(ctx, scheduleId);
+  const existing = await findSchedule(ctx, scheduleId);
   const { data } = await readBody(ctx);
   const input = await validateScheduleInput(ctx, data);
-  await ensureNoConflicts(ctx, input, scheduleId);
+  const activeYear = await activeAcademicYearRow(ctx.db);
+  const academicYearId =
+    existing.academic_year_id != null
+      ? Number(existing.academic_year_id)
+      : activeYear
+        ? Number(activeYear.id)
+        : null;
+  await ensureNoConflicts(ctx, input, academicYearId, scheduleId);
   const { error } = await ctx.db
     .from('teaching_schedules')
     .update({
+      academic_year_id: academicYearId,
       teacher_id: input.teacherId,
       day_of_week: input.dayOfWeek,
       mapel: input.mapel,

@@ -1,9 +1,9 @@
 import { PICKET_KEGIATAN_OPTIONS } from '../actions/picket';
-import type { Ctx } from '../context';
+import { activeAcademicYearRow, type Ctx } from '../context';
 import { selectAll } from '../db';
-import { serializePicketSchedule, serializeRule, teacherPositionLabel } from '../serialize';
+import { serializeAcademicYear, serializePicketSchedule, serializeRule, teacherPositionLabel } from '../serialize';
 import type { AttendanceRuleRow, TeacherPicketScheduleRow, TeacherRow } from '../types';
-import { baseProps } from './shared';
+import { baseProps, loadAcademicYears } from './shared';
 
 type PicketRowWithTeacher = TeacherPicketScheduleRow & {
   teachers?:
@@ -13,14 +13,17 @@ type PicketRowWithTeacher = TeacherPicketScheduleRow & {
 };
 
 export async function renderPicketSchedules(ctx: Ctx): Promise<Record<string, unknown>> {
-  const [schedules, teachers, rulesRes] = await Promise.all([
-    selectAll<PicketRowWithTeacher>(() =>
-      ctx.db
+  const activeYear = await activeAcademicYearRow(ctx.db);
+  const [schedules, teachers, rulesRes, academicYears] = await Promise.all([
+    selectAll<PicketRowWithTeacher>(() => {
+      let q = ctx.db
         .from('teacher_picket_schedules')
         .select('*, teachers!teacher_id(name, nip, is_active)')
         .order('day_of_week')
-        .order('id') as never,
-    ),
+        .order('id');
+      if (activeYear) q = q.eq('academic_year_id', activeYear.id);
+      return q as never;
+    }),
     selectAll<Pick<TeacherRow, 'id' | 'name' | 'nip' | 'position' | 'is_active'>>(() =>
       ctx.db
         .from('teachers')
@@ -30,11 +33,13 @@ export async function renderPicketSchedules(ctx: Ctx): Promise<Record<string, un
         .order('id') as never,
     ),
     ctx.db.from('attendance_rules').select('*').order('target_type').order('day_of_week').order('id'),
+    loadAcademicYears(ctx),
   ]);
 
   const base = await baseProps(ctx);
   return {
     ...base,
+    academicYears: academicYears.map(serializeAcademicYear),
     schedules: schedules.map(serializePicketSchedule),
     teachers: teachers.map((t) => ({
       id: Number(t.id),

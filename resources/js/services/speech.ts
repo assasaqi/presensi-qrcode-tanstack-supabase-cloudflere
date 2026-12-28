@@ -200,12 +200,19 @@ function friendlyContent(result: ScanEvaluation): { title: string; detail: strin
   }
 }
 
-function withNameInserted(title: string, name: string): string {
-  if (!name) return title;
+function extractStudentClassSpeech(result: ScanEvaluation): string {
+  if (result.entityType !== 'student') return '';
+  const match = (result.entityRoleLabel ?? '').match(/^Siswa\s*·\s*(.+)$/i);
+  const className = match?.[1]?.trim() ?? '';
+  return className !== '' ? `kelas ${className}` : '';
+}
+
+function withIdentityInserted(title: string, identity: string): string {
+  if (!identity) return title;
   if (title.startsWith('Maaf, ')) {
-    return ensurePeriod(`Maaf, ${name}, ${title.slice('Maaf, '.length)}`);
+    return ensurePeriod(`Maaf, ${identity}, ${title.slice('Maaf, '.length)}`);
   }
-  return ensurePeriod(`${title.replace(/[.!?]$/, '')}, ${name}`);
+  return ensurePeriod(`${title.replace(/[.!?]$/, '')}, ${identity}`);
 }
 
 export function buildScanNotification(result: ScanEvaluation): ScanNotification {
@@ -213,6 +220,8 @@ export function buildScanNotification(result: ScanEvaluation): ScanNotification 
   const title = ensurePeriod(content.title);
   const detail = content.detail ? ensurePeriod(content.detail) : '';
   const name = result.entityName?.trim() ?? '';
+  const classSpeech = extractStudentClassSpeech(result);
+  const spokenIdentity = [name, classSpeech].filter(Boolean).join(', ');
 
   let speech = '';
   if (result.code === 'NO_TEACHING_SCHEDULE') {
@@ -221,9 +230,9 @@ export function buildScanNotification(result: ScanEvaluation): ScanNotification 
       : 'Maaf, guru tidak ada jadwal mengajar hari ini. Presensi tidak dapat dicatat.';
   } else if (result.ok) {
     const titleWithoutPeriod = title.replace(/[.!?]$/, '');
-    speech = ensurePeriod([titleWithoutPeriod, name].filter(Boolean).join(', '));
+    speech = ensurePeriod([titleWithoutPeriod, name, classSpeech].filter(Boolean).join(', '));
   } else {
-    const spokenTitle = withNameInserted(title, name);
+    const spokenTitle = withIdentityInserted(title, spokenIdentity);
     speech = [spokenTitle, detail].filter(Boolean).join(' ');
   }
 

@@ -1,4 +1,4 @@
-import { getSetting, type Ctx } from '../context';
+import { activeAcademicYearRow, getSetting, type Ctx } from '../context';
 import { selectAll } from '../db';
 import { findHolidayOnDate, findHolidaysInRange } from '../holiday';
 import {
@@ -31,7 +31,11 @@ export async function renderReport(ctx: Ctx, tab: 'daily' | 'logs'): Promise<Rec
   const selectedDate = sanitizeDate(sp.get('date'), today);
   const target = !studentOnlyView && sp.get('target') === 'teacher' ? 'teacher' : 'student';
 
-  const classes = await loadClasses(ctx, { homeroomClassIds: isWaliOnly ? homeroomClassIds : undefined });
+  const activeYear = await activeAcademicYearRow(ctx.db);
+  const classes = await loadClasses(ctx, {
+    activeYearOnly: true,
+    homeroomClassIds: isWaliOnly ? homeroomClassIds : undefined,
+  });
 
   const rawClassId = sp.get('class_id') ?? '';
   let selectedClassId = rawClassId !== '' ? rawClassId : classes[0]?.id ? String(classes[0].id) : 'all';
@@ -41,6 +45,7 @@ export async function renderReport(ctx: Ctx, tab: 'daily' | 'logs'): Promise<Rec
 
   const students = await selectAll<StudentRow>(() => {
     let q = ctx.db.from('students').select('*').order('name').order('id');
+    if (activeYear) q = q.eq('academic_year_id', activeYear.id);
     if (isWaliOnly) q = q.in('class_id', homeroomClassIds.length ? homeroomClassIds : [-1]);
     return q as never;
   });
@@ -67,9 +72,21 @@ export async function renderReport(ctx: Ctx, tab: 'daily' | 'logs'): Promise<Rec
         return q as never;
       }),
       findHolidayOnDate(ctx.db, selectedDate),
-      ctx.db.from('teaching_schedules').select('id').limit(1),
-      ctx.db.from('teaching_schedules').select('teacher_id').eq('day_of_week', selectedIsoDay),
-      ctx.db.from('teacher_picket_schedules').select('teacher_id').eq('day_of_week', selectedIsoDay),
+      (() => {
+        let q = ctx.db.from('teaching_schedules').select('id').limit(1);
+        if (activeYear) q = q.eq('academic_year_id', activeYear.id);
+        return q;
+      })(),
+      (() => {
+        let q = ctx.db.from('teaching_schedules').select('teacher_id').eq('day_of_week', selectedIsoDay);
+        if (activeYear) q = q.eq('academic_year_id', activeYear.id);
+        return q;
+      })(),
+      (() => {
+        let q = ctx.db.from('teacher_picket_schedules').select('teacher_id').eq('day_of_week', selectedIsoDay);
+        if (activeYear) q = q.eq('academic_year_id', activeYear.id);
+        return q;
+      })(),
     ]);
     attendances = attRows;
     selectedHoliday = holidayOnDate;
@@ -127,7 +144,11 @@ export async function renderMonthly(ctx: Ctx): Promise<Record<string, unknown>> 
   const selectedMonth = sanitizeMonth(sp.get('month'), today.slice(0, 7));
   const target = !isWali && sp.get('target') === 'teacher' ? 'teacher' : 'student';
 
-  const classes = await loadClasses(ctx, { homeroomClassIds: isWali ? homeroomClassIds : undefined });
+  const activeYear = await activeAcademicYearRow(ctx.db);
+  const classes = await loadClasses(ctx, {
+    activeYearOnly: true,
+    homeroomClassIds: isWali ? homeroomClassIds : undefined,
+  });
 
   const rawClassId = sp.get('class_id') ?? '';
   const defaultClassId = isWali && classes[0]?.id ? String(classes[0].id) : 'all';
@@ -138,6 +159,7 @@ export async function renderMonthly(ctx: Ctx): Promise<Record<string, unknown>> 
 
   const students = await selectAll<StudentRow>(() => {
     let q = ctx.db.from('students').select('*').order('name').order('id');
+    if (activeYear) q = q.eq('academic_year_id', activeYear.id);
     if (isWali) q = q.in('class_id', homeroomClassIds.length ? homeroomClassIds : [-1]);
     return q as never;
   });

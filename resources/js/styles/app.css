@@ -540,21 +540,20 @@
 
   .mobile-menu-popover {
     box-sizing: border-box;
-    margin: 0;
+    margin: 0 auto;
     padding: 0.75rem 0.9rem 0.95rem;
     border: 1px solid var(--border);
-    border-inline: 0;
     border-radius: 1.15rem;
     background: var(--bg-elevated);
     color: var(--ink-primary);
-    inline-size: 100%;
-    max-inline-size: none;
-    max-block-size: calc(100dvh - 6.5rem);
+    inline-size: calc(100% - 1.5rem);
+    max-inline-size: 28rem;
+    max-block-size: calc(100dvh - 10rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     overscroll-behavior: contain;
     inset: auto;
-    inset-block-end: calc(4.8rem + env(safe-area-inset-bottom, 0px));
-    inset-inline: 0;
+    inset-block-end: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+    inset-inline: 0.75rem;
     box-shadow: 0 14px 34px rgba(18, 36, 10, 0.16), 0 2px 8px rgba(18, 36, 10, 0.06);
   }
 
@@ -2700,29 +2699,44 @@
     background: var(--bg-elevated);
     color: var(--ink-primary);
     box-shadow: var(--shadow-md);
+    outline: none;
+  }
+
+  dialog.app-dialog:focus {
+    outline: none;
+  }
+
+  @media (max-width: 56em) {
+    dialog.app-dialog {
+      margin: auto;
+      inline-size: min(calc(100dvw - 1.5rem), 33rem);
+      max-inline-size: calc(100dvw - 1.5rem);
+      max-block-size: calc(100dvh - 6.75rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--border);
+    }
   }
 
   @media (max-width: 40em) {
     dialog.app-dialog {
-      margin: auto 0 0;
-      inline-size: 100dvw;
-      max-inline-size: 100dvw;
-      max-block-size: calc(100dvh - env(safe-area-inset-top, 0px) - 0.5rem);
-      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-      border-inline: 0;
-      border-block-end: 0;
+      margin: auto;
+      inline-size: calc(100dvw - 1.5rem);
+      max-inline-size: calc(100dvw - 1.5rem);
+      max-block-size: calc(100dvh - 6.75rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--border);
     }
 
     dialog.app-dialog .dialog-header {
-      padding: 1rem 1rem 0.65rem;
+      padding: 1rem 1.15rem 0.65rem;
     }
 
     dialog.app-dialog .dialog-body {
-      padding: 0.6rem 1rem 1rem;
+      padding: 0.6rem 1.15rem 1.15rem;
     }
 
     dialog.app-dialog .dialog-footer {
-      padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+      padding: 0.75rem 1.15rem 1.15rem;
     }
 
     dialog.app-dialog .dialog-footer > .btn {
@@ -2733,7 +2747,7 @@
       margin: auto;
       inline-size: min(90dvw, 23.5rem);
       max-inline-size: min(90dvw, 23.5rem);
-      max-block-size: 86dvh;
+      max-block-size: calc(100dvh - 6.75rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
       border-radius: var(--radius-xl);
       border: 1px solid var(--border);
     }
@@ -4925,11 +4939,51 @@
   }
 
   .qr-card-item {
-    flex: 0 0 53.98mm;
-    inline-size: 53.98mm;
+    flex: 0 0 auto;
+    max-inline-size: 100%;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 0.45rem;
+    padding: 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-subtle);
+  }
+
+  .qr-card-pair {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3mm;
+  }
+
+  .qr-id-card-photo {
+    flex: 0 0 auto;
+    inline-size: 33mm;
+    block-size: 44mm;
+    aspect-ratio: 3 / 4;
+    display: grid;
+    place-items: center;
+    border: 1px solid #cbd5e1;
+    border-radius: 2.5mm;
+    background: #f1f5f9;
+    overflow: hidden;
+  }
+
+  .qr-id-card-photo img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+  }
+
+  .qr-id-card-avatar {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #1b5e20;
+    letter-spacing: 0.04em;
   }
 
   .qr-id-card {
@@ -4952,7 +5006,7 @@
 
   .qr-id-card-banner {
     flex: 0 0 12.5mm;
-    background: #1b5e20;
+    background: linear-gradient(135deg, #144519 0%, #1b5e20 52%, #2e7d32 100%);
     color: #ffffff;
     padding: 1.5mm 2.5mm;
     display: flex;
@@ -4983,16 +5037,66 @@
     color: #dcfce7;
   }
 
+  .qr-id-card-banner-single span:first-child,
+  .qr-id-card-banner-single span:last-child {
+    font-size: 0.96rem;
+    font-weight: 700;
+    letter-spacing: 0.015em;
+    color: #ffffff;
+  }
+
   .qr-id-card-body {
     flex: 1 1 auto;
     min-block-size: 0;
-    padding: 3mm 2.5mm 1.5mm;
+    padding: 2.5mm;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
     text-align: center;
     gap: 2.5mm;
+  }
+
+  .qr-id-card-body-front {
+    padding: 2.5mm;
+    justify-content: center;
+    gap: 2.6mm;
+  }
+
+  .qr-id-card-body-front .qr-id-card-meta {
+    padding: 0;
+    gap: 0.18rem;
+  }
+
+  .qr-id-card-body-front .qr-id-card-name {
+    font-size: 0.95rem;
+    line-height: 1.18;
+  }
+
+  .qr-id-card-body-front .qr-id-card-name.is-compact {
+    font-size: 0.84rem;
+  }
+
+  .qr-id-card-body-front .qr-id-card-name.is-compact-xl {
+    font-size: 0.76rem;
+  }
+
+  .qr-id-card-body-front .qr-id-card-sub {
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .qr-id-card-body-front .qr-id-card-sub.is-compact {
+    font-size: 0.69rem;
+  }
+
+  .qr-id-card-body-front .qr-id-card-sub.is-compact-xl {
+    font-size: 0.61rem;
+    line-height: 1.2;
+  }
+
+  .qr-id-card-body-front .qr-id-card-id {
+    font-size: 0.72rem;
   }
 
   .qr-id-card-qr {
@@ -5058,12 +5162,10 @@
   .qr-id-card-actions {
     display: flex;
     justify-content: center;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    inline-size: 100%;
     gap: 0.35rem;
-    padding: 0.35rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--bg-subtle);
+    padding: 0.2rem 0 0;
   }
 
   .qr-id-card-actions > .btn.btn-sm {
@@ -6257,7 +6359,7 @@
 @media print {
   @page {
     size: A4 portrait;
-    margin: 14mm 15mm;
+    margin: 0;
   }
 
   .no-print,
@@ -6277,12 +6379,16 @@
 
   .main-content,
   .main-kiosk {
-    padding: 0;
+    padding: 12mm 14mm;
     max-inline-size: none;
     border: 0;
     border-radius: 0;
     box-shadow: none;
     background: #fff;
+  }
+
+  .main-content:has(.cards-page.print-preview-active) {
+    padding: 10mm 9mm;
   }
 
   .panel,
@@ -6291,15 +6397,31 @@
     padding: 0;
     box-shadow: none;
     background: #fff;
+    overflow: visible !important;
   }
 
   .report-page .panel-table-head {
     display: none !important;
   }
 
+  .sort-header-icon {
+    display: none !important;
+  }
+
   .table-wrapper {
     overflow: visible !important;
     max-block-size: none !important;
+    max-inline-size: none !important;
+  }
+
+  .table-wrapper > table {
+    inline-size: 100% !important;
+    min-inline-size: 0 !important;
+  }
+
+  .table-wrapper > table th,
+  .table-wrapper > table td {
+    min-inline-size: 0 !important;
     max-inline-size: none !important;
   }
 
@@ -6372,8 +6494,9 @@
   }
 
   .table-wrapper > table.teaching-recap-table {
-    min-inline-size: 0;
-    table-layout: auto;
+    inline-size: 100% !important;
+    min-inline-size: 0 !important;
+    table-layout: fixed;
     font-size: 0.72rem;
   }
 
@@ -6492,9 +6615,19 @@
   .table-wrapper > table.teaching-recap-table tbody td,
   .table-wrapper > table.teaching-recap-table tfoot td {
     position: static !important;
+    inline-size: auto !important;
+    min-inline-size: 0 !important;
+    max-inline-size: none !important;
     padding: 0.35rem 0.4rem !important;
     white-space: normal;
+    overflow-wrap: break-word;
   }
+
+  .table-wrapper > table.teaching-recap-table thead th:nth-child(1) { inline-size: 6% !important; }
+  .table-wrapper > table.teaching-recap-table thead th:nth-child(2) { inline-size: 26% !important; }
+  .table-wrapper > table.teaching-recap-table thead th:nth-child(3) { inline-size: 40% !important; }
+  .table-wrapper > table.teaching-recap-table thead th:nth-child(4) { inline-size: 13% !important; }
+  .table-wrapper > table.teaching-recap-table thead th:nth-child(5) { inline-size: 15% !important; }
 
   .recap-class-group {
     break-inside: avoid;
@@ -6817,18 +6950,95 @@
     color: #000;
   }
 
-  /* Pratinjau cetak kartu QR: ukuran statis standar KTP Indonesia vertikal (53.98 x 85.6 mm, 3x3 A4) */
+  /* Pratinjau cetak kartu QR: 2 sisi (Depan & Belakang) berdampingan, 3 pasang per halaman A4 */
   .cards-page.print-preview-active > :not(.print-only-qr-cards) {
     display: none !important;
   }
 
   .print-only-qr-cards {
-    display: grid;
-    grid-template-columns: repeat(3, 53.98mm);
-    gap: 7.5mm 9mm;
-    justify-content: center;
-    align-content: start;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7.5mm;
+    padding-block: 12mm;
     color: #111827;
+  }
+
+  .print-qr-card-pair {
+    display: grid;
+    grid-template-columns: repeat(2, 53.98mm);
+    gap: 9mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-qr-card-photo {
+    flex: 0 0 auto;
+    inline-size: 33mm;
+    block-size: 44mm;
+    aspect-ratio: 3 / 4;
+    display: grid;
+    place-items: center;
+    border: 0.25mm solid #cbd5e1;
+    border-radius: 2.5mm;
+    background: #f1f5f9 !important;
+    overflow: hidden;
+  }
+
+  .print-qr-card-photo img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+  }
+
+  .print-qr-card-avatar {
+    font-size: 18pt;
+    font-weight: 700;
+    color: #1b5e20 !important;
+  }
+
+  .print-qr-card-body-front {
+    padding: 2.5mm !important;
+    justify-content: center !important;
+    gap: 2.6mm !important;
+  }
+
+  .print-qr-card-body-front .print-qr-card-info {
+    padding: 0;
+    gap: 0.75mm;
+  }
+
+  .print-qr-card-body-front .print-qr-card-name {
+    font-size: 11.4pt;
+    line-height: 1.18;
+  }
+
+  .print-qr-card-body-front .print-qr-card-name.is-compact {
+    font-size: 10.1pt;
+  }
+
+  .print-qr-card-body-front .print-qr-card-name.is-compact-xl {
+    font-size: 9.1pt;
+  }
+
+  .print-qr-card-body-front .print-qr-card-sub {
+    font-size: 9.6pt;
+    font-weight: 600;
+  }
+
+  .print-qr-card-body-front .print-qr-card-sub.is-compact {
+    font-size: 8.3pt;
+  }
+
+  .print-qr-card-body-front .print-qr-card-sub.is-compact-xl {
+    font-size: 7.3pt;
+    line-height: 1.2;
+  }
+
+  .print-qr-card-body-front .print-qr-card-id {
+    font-size: 8.6pt;
   }
 
   .print-qr-card,
@@ -6861,7 +7071,7 @@
     justify-content: center;
     gap: 0.8mm;
     padding: 1.5mm 2.5mm;
-    background: #1b5e20 !important;
+    background: linear-gradient(135deg, #144519 0%, #1b5e20 52%, #2e7d32 100%) !important;
     color: #ffffff !important;
     text-align: center;
   }
@@ -6871,7 +7081,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 7pt;
+    font-size: 9.4pt;
     font-weight: 700;
     line-height: 1.2;
     color: #ffffff !important;
@@ -6880,10 +7090,18 @@
   .print-qr-card-banner span:last-child {
     flex: 0 0 auto;
     white-space: nowrap;
-    font-size: 5pt;
+    font-size: 7.2pt;
     font-weight: 600;
     letter-spacing: 0.03em;
     color: #dcfce7 !important;
+  }
+
+  .print-qr-card-banner-single span:first-child,
+  .print-qr-card-banner-single span:last-child {
+    font-size: 11.5pt;
+    font-weight: 700;
+    letter-spacing: 0.015em;
+    color: #ffffff !important;
   }
 
   .print-qr-card-body {
@@ -6891,10 +7109,10 @@
     flex: 1 1 auto;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
     gap: 2.5mm;
     min-block-size: 0;
-    padding: 3mm 2.5mm 1.5mm;
+    padding: 2.5mm;
     text-align: center;
   }
 
@@ -6903,8 +7121,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    inline-size: 34.4mm;
-    block-size: 34.4mm;
+    inline-size: 36.1mm;
+    block-size: 36.1mm;
     padding: 1.4mm;
     border: 0.25mm solid #d1d5db;
     background: #ffffff !important;
@@ -6912,8 +7130,8 @@
 
   .print-qr-card-qr img {
     display: block;
-    inline-size: 31.4mm !important;
-    block-size: 31.4mm !important;
+    inline-size: 33.3mm !important;
+    block-size: 33.3mm !important;
   }
 
   .print-qr-card-info {
@@ -6927,24 +7145,24 @@
   }
 
   .print-qr-card-name {
-    font-size: 7.6pt;
+    font-size: 10.1pt;
     font-weight: 700;
-    line-height: 1.22;
+    line-height: 1.2;
     color: #111827;
     overflow-wrap: anywhere;
   }
 
   .print-qr-card-sub {
-    font-size: 5.5pt;
+    font-size: 8.6pt;
     font-weight: 500;
-    line-height: 1.25;
+    line-height: 1.24;
     color: #374151;
     overflow-wrap: anywhere;
   }
 
   .print-qr-card-id {
-    font-size: 5pt;
-    line-height: 1.25;
+    font-size: 7.9pt;
+    line-height: 1.24;
     color: #6b7280;
     overflow-wrap: anywhere;
   }
@@ -6952,7 +7170,7 @@
   .print-qr-card-foot {
     flex: 0 0 auto;
     padding: 0 2mm 2.5mm;
-    font-size: 4.2pt;
+    font-size: 6.7pt;
     line-height: 1.2;
     color: #9ca3af;
     text-align: center;
@@ -6999,6 +7217,74 @@
   .viewport-unsupported-overlay {
     display: none !important;
   }
+}
+
+.carry-over-body {
+  gap: 0.75rem;
+}
+
+.carry-over-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.carry-over-toolbar .control-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.carry-over-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-block-size: min(13rem, 30dvh);
+  overflow-y: auto;
+  padding: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.carry-over-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.carry-over-item.is-checked {
+  border-color: color-mix(in srgb, var(--brand) 48%, var(--border));
+  background: color-mix(in srgb, var(--brand-tint) 60%, var(--bg-surface));
+}
+
+.carry-over-item.is-disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.carry-over-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+}
+
+.carry-over-item-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.carry-over-item-sub {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
 }
 
 

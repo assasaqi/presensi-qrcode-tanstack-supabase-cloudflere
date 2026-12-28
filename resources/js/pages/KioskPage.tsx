@@ -63,6 +63,8 @@ export default function KioskPage() {
   });
 
   const [todayAttendances, setTodayAttendances] = useState<AttendanceRecord[]>(initialAttendances);
+  const [liveClasses, setLiveClasses] = useState<Classroom[]>(classes);
+  const [liveStudents, setLiveStudents] = useState<Student[]>(students);
   const [logSort, setLogSort] = useState<SortState<'name' | 'role' | 'checkIn' | 'checkOut' | 'status'>>(null);
   const [scanResult, setScanResult] = useState<ScanEvaluation | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
@@ -95,7 +97,9 @@ export default function KioskPage() {
 
   useEffect(() => {
     setTodayAttendances(initialAttendances);
-  }, [initialAttendances]);
+    setLiveClasses(classes);
+    setLiveStudents(students);
+  }, [initialAttendances, classes, students]);
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -196,8 +200,14 @@ export default function KioskPage() {
 
   const refreshToday = useCallback(async () => {
     try {
-      const data = await getJson<{ attendances: AttendanceRecord[] }>('/api/attendance/today');
+      const data = await getJson<{
+        attendances: AttendanceRecord[];
+        classes?: Classroom[];
+        students?: Student[];
+      }>('/api/attendance/today');
       setTodayAttendances(data.attendances);
+      if (data.classes) setLiveClasses(data.classes);
+      if (data.students) setLiveStudents(data.students);
     } catch {
       // silent polling fallback
     }
@@ -432,8 +442,8 @@ export default function KioskPage() {
   };
 
   const teacherMap = useMemo(() => new Map(teachers.map((t) => [t.id, t])), [teachers]);
-  const studentMap = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
-  const classMap = useMemo(() => new Map(classes.map((c) => [c.id, c])), [classes]);
+  const studentMap = useMemo(() => new Map(liveStudents.map((s) => [s.id, s])), [liveStudents]);
+  const classMap = useMemo(() => new Map(liveClasses.map((c) => [c.id, c])), [liveClasses]);
 
   const sortedAttendances = useMemo(
     () =>

@@ -171,17 +171,20 @@ export async function importExcelAction(ctx: Ctx, type: 'teachers' | 'students')
         continue;
       }
       if (col0 !== '') {
-        const { data: dup, error } = await ctx.db.from('students').select('id').eq('nisn', col0).limit(1);
+        let dupQ = ctx.db.from('students').select('id').eq('nisn', col0);
+        if (activeYear) dupQ = dupQ.eq('academic_year_id', activeYear.id);
+        const { data: dup, error } = await dupQ.limit(1);
         if (error) throw new Error(error.message);
         if ((dup ?? []).length > 0) {
           skipped++;
-          failureReasons.push(`Baris ${rowIndex} (${col1}): NISN ${col0} sudah terdaftar`);
+          failureReasons.push(`Baris ${rowIndex} (${col1}): NISN ${col0} sudah terdaftar pada tahun ajaran ini`);
           continue;
         }
       }
       const parentPhone = String(cells[4] ?? '').trim() || null;
       const qrToken = await generateUniqueQrToken(ctx, 'students', 'STD', generatedTokens);
       const { error } = await ctx.db.from('students').insert({
+        academic_year_id: activeYear ? Number(activeYear.id) : null,
         nisn: col0 === '' ? null : col0,
         name: col1,
         gender: genderRaw,

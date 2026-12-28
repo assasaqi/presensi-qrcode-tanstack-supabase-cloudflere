@@ -1,4 +1,4 @@
-import { getSetting, HttpError, type Ctx } from '../context';
+import { activeAcademicYearRow, getSetting, HttpError, type Ctx } from '../context';
 import { selectAll } from '../db';
 import { serializeAttendance, serializeRule, serializeTeacher } from '../serialize';
 import { monthRange, nowInTz, sanitizeMonth } from '../time';
@@ -35,6 +35,7 @@ export async function renderGuru(ctx: Ctx, tab: 'daily' | 'schedule'): Promise<R
   const selectedMonth = sanitizeMonth(url.searchParams.get('month'), today.slice(0, 7));
   const { start, end } = monthRange(selectedMonth);
 
+  const activeYear = await activeAcademicYearRow(ctx.db);
   const [todayRes, monthAttendances, schedules, rulesRes] = await Promise.all([
     ctx.db
       .from('attendances')
@@ -55,9 +56,11 @@ export async function renderGuru(ctx: Ctx, tab: 'daily' | 'schedule'): Promise<R
         .order('date', { ascending: false })
         .order('id', { ascending: false }) as never,
     ),
-    selectAll<TeachingScheduleRow>(() =>
-      ctx.db.from('teaching_schedules').select('*').eq('teacher_id', teacher.id).order('day_of_week').order('id') as never,
-    ),
+    selectAll<TeachingScheduleRow>(() => {
+      let q = ctx.db.from('teaching_schedules').select('*').eq('teacher_id', teacher.id).order('day_of_week').order('id');
+      if (activeYear) q = q.eq('academic_year_id', activeYear.id);
+      return q as never;
+    }),
     ctx.db.from('attendance_rules').select('*').order('target_type').order('day_of_week').order('id'),
   ]);
 
