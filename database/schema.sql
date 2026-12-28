@@ -96,11 +96,13 @@ create table if not exists public.users (
   password_hash text not null,
   role text not null default 'piket' check (role in ('admin', 'piket', 'wali_kelas', 'guru', 'kepala_madrasah')),
   teacher_id bigint references public.teachers (id) on delete set null,
+  photo_path text,
   kiosk_pin_hash text,
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.users add column if not exists photo_path text;
 alter table public.users drop constraint if exists users_role_check;
 alter table public.users add constraint users_role_check
   check (role in ('admin', 'piket', 'wali_kelas', 'guru', 'kepala_madrasah'));

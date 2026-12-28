@@ -6,7 +6,7 @@ import type { ExportLogo } from './types';
 
 export const LOGO_BUCKET = 'school-logos';
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-export type MediaFolder = 'school' | 'teachers' | 'students';
+export type MediaFolder = 'school' | 'teachers' | 'students' | 'users';
 
 const ALLOWED_IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp'] as const;
 const MIME_TO_EXT: Record<string, 'png' | 'jpg' | 'webp'> = {

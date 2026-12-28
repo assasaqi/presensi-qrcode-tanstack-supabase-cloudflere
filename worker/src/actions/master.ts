@@ -364,15 +364,17 @@ async function resolveUserIdentity(
 /** POST /users */
 export async function storeUserAction(ctx: Ctx): Promise<Response> {
   await requireUser(ctx, ['admin']);
-  const { data } = await readBody(ctx);
+  const { data, files } = await readBody(ctx);
   const input = validateUserInput(data, false);
   const identity = await resolveUserIdentity(ctx, input, null);
+  const { nextPath, uploadedPath } = await resolveEntityPhotoUpdate(ctx, 'users', files, data, null);
   const nowIso = NOW();
   const { error } = await ctx.db.from('users').insert({
     name: identity.name,
     username: identity.username,
     role: input.role,
     teacher_id: identity.teacherId,
+    photo_path: nextPath,
     password_hash: await hashSecret(input.password),
     kiosk_pin_hash: input.kioskPin !== '' ? await hashSecret(input.kioskPin) : null,
     is_active: true,
@@ -380,6 +382,7 @@ export async function storeUserAction(ctx: Ctx): Promise<Response> {
     updated_at: nowIso,
   });
   if (error) {
+    await removeStoredMedia(ctx, uploadedPath);
     if ((error as { code?: string }).code === '23505') failure({ username: 'Nama pengguna sudah digunakan.' });
     throw new Error(error.message);
   }
@@ -393,7 +396,7 @@ export async function storeUserAction(ctx: Ctx): Promise<Response> {
 export async function updateUserAction(ctx: Ctx, userId: number): Promise<Response> {
   const actor = await requireUser(ctx, ['admin']);
   const target = await findRow<UserRow>(ctx, 'users', userId, 'Akun');
-  const { data } = await readBody(ctx);
+  const { data, files } = await readBody(ctx);
   const input = validateUserInput(data, true);
   const identity = await resolveUserIdentity(ctx, input, userId);
 
@@ -401,11 +404,21 @@ export async function updateUserAction(ctx: Ctx, userId: number): Promise<Respon
     return flashError(ctx, 'Anda tidak dapat menurunkan peran akun Super Admin Anda sendiri.');
   }
 
+  const oldPath = target.photo_path ?? null;
+  const { nextPath: nextPhotoPath, uploadedPath: newPath } = await resolveEntityPhotoUpdate(
+    ctx,
+    'users',
+    files,
+    data,
+    oldPath,
+  );
+
   const payload: Record<string, unknown> = {
     name: identity.name,
     username: identity.username,
     role: input.role,
     teacher_id: identity.teacherId,
+    photo_path: nextPhotoPath,
     updated_at: NOW(),
   };
   if (input.password !== '') payload.password_hash = await hashSecret(input.password);
@@ -413,9 +426,11 @@ export async function updateUserAction(ctx: Ctx, userId: number): Promise<Respon
 
   const { error } = await ctx.db.from('users').update(payload).eq('id', target.id);
   if (error) {
+    await removeStoredMedia(ctx, newPath);
     if ((error as { code?: string }).code === '23505') failure({ username: 'Nama pengguna sudah digunakan.' });
     throw new Error(error.message);
   }
+  if (oldPath && oldPath !== nextPhotoPath) await removeStoredMedia(ctx, oldPath);
   if (target.teacher_id && Number(target.teacher_id) !== identity.teacherId) {
     await removeTeacherCredential(ctx, Number(target.teacher_id));
   }
@@ -671,7 +686,7 @@ function validateExternalPhotoUrl(rawUrl: string): string | null {
 
 async function resolveEntityPhotoUpdate(
   ctx: Ctx,
-  folder: 'teachers' | 'students',
+  folder: 'teachers' | 'students' | 'users',
   files: Record<string, File>,
   data: Data,
   existingPath: string | null,

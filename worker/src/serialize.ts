@@ -60,7 +60,7 @@ export function photoVersion(path: string | null | undefined): string {
 }
 
 export function resolveEntityPhotoUrl(
-  target: 'teachers' | 'students',
+  target: 'teachers' | 'students' | 'users',
   id: number | string,
   path: string | null | undefined,
 ): string | null {
@@ -106,6 +106,7 @@ export function serializeUser(u: UserRow) {
     username: u.username,
     role: u.role,
     teacherId: u.teacher_id ? Number(u.teacher_id) : null,
+    photoUrl: resolveEntityPhotoUrl('users', u.id, u.photo_path ?? null),
     hasKioskPin: Boolean(u.kiosk_pin_hash),
     isActive: Boolean(u.is_active),
   };

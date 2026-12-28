@@ -1,7 +1,19 @@
-import { CheckCircle, ImageSquare, MapPin, PencilSimple, Plus, Prohibit, ShieldCheck, Trash, UploadSimple } from '@phosphor-icons/react';
+import {
+  CheckCircle,
+  ImageSquare,
+  MapPin,
+  PencilSimple,
+  Plus,
+  Prohibit,
+  ShieldCheck,
+  Trash,
+  UploadSimple,
+  User as UserIcon,
+} from '@phosphor-icons/react';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { DatePickerInput } from '../components/DatePickerInput';
 import { NativeDialog } from '../components/NativeDialog';
+import { PhotoUploadField } from '../components/PhotoUploadField';
 import { RowActionMenu } from '../components/RowActionMenu';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
@@ -270,6 +282,9 @@ export default function SettingsPage() {
     teacher_id: '',
     password: '',
     kiosk_pin: '',
+    photo: null as File | null,
+    photo_url: '',
+    remove_photo: false,
   });
 
   const toggleDay = (dayId: number) => {
@@ -360,6 +375,9 @@ export default function SettingsPage() {
       teacher_id: '',
       password: '',
       kiosk_pin: '',
+      photo: null,
+      photo_url: '',
+      remove_photo: false,
     });
     setUserModalOpen(true);
   };
@@ -374,6 +392,9 @@ export default function SettingsPage() {
       teacher_id: '',
       password: '',
       kiosk_pin: '',
+      photo: null,
+      photo_url: u.photoUrl && /^https?:\/\//i.test(u.photoUrl) ? u.photoUrl : '',
+      remove_photo: false,
     });
     setUserModalOpen(true);
   };
@@ -473,11 +494,13 @@ export default function SettingsPage() {
     if (editingUser) {
       userForm.put(`/users/${editingUser.id}`, {
         preserveScroll: true,
+        forceFormData: true,
         onSuccess: () => setUserModalOpen(false),
       });
     } else {
       userForm.post('/users', {
         preserveScroll: true,
+        forceFormData: true,
         onSuccess: () => setUserModalOpen(false),
       });
     }
@@ -844,6 +867,7 @@ export default function SettingsPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
+                    <th scope="col" className="col-num-center" style={{ inlineSize: '4.25rem' }}>Foto</th>
                     <SortableTh label="Nama" sortKey="name" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '10.5rem', maxInlineSize: '14rem' }} />
                     <SortableTh label="Nama Pengguna" sortKey="username" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem' }} />
                     <SortableTh label="Peran" sortKey="role" sort={userSort} onToggle={(k) => setUserSort((s) => nextSort(s, k))} style={{ minInlineSize: '8.5rem' }} />
@@ -855,7 +879,7 @@ export default function SettingsPage() {
                 <tbody>
                   {sortedUsers.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', padding: '1.5rem' }}>
+                      <td colSpan={8} style={{ textAlign: 'center', padding: '1.5rem' }}>
                         Belum ada akun admin yang terdaftar.
                       </td>
                     </tr>
@@ -865,6 +889,15 @@ export default function SettingsPage() {
                     return (
                       <tr key={u.id}>
                         <td className="num">{idx + 1}</td>
+                        <td className="col-num-center col-photo-cell">
+                          {u.photoUrl ? (
+                            <img className="entity-avatar" src={u.photoUrl} alt={`Foto ${u.name}`} />
+                          ) : (
+                            <span className="entity-avatar entity-avatar-empty" aria-hidden="true">
+                              <UserIcon size={15} />
+                            </span>
+                          )}
+                        </td>
                         <td className="cell-wrap" style={{ fontWeight: 600 }}>
                           <span className="cell-two-lines" title={`${u.name}${isSelf ? ' (Anda)' : ''}`}>
                             {u.name}
@@ -1141,6 +1174,24 @@ export default function SettingsPage() {
                 />
                 {userForm.errors.username && <span className="error-msg">{userForm.errors.username}</span>}
               </div>
+
+              <PhotoUploadField
+                label="Foto Akun"
+                currentUrl={editingUser?.photoUrl ?? null}
+                file={userForm.data.photo}
+                photoUrl={userForm.data.photo_url}
+                removed={userForm.data.remove_photo}
+                disabled={userForm.processing}
+                error={(userForm.errors as Record<string, string | undefined>).photo}
+                onChange={(next) =>
+                  userForm.setData({
+                    ...userForm.data,
+                    photo: next.file,
+                    photo_url: next.photoUrl,
+                    remove_photo: next.removed,
+                  })
+                }
+              />
             </div>
 
             <div className="form-section">

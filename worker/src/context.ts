@@ -232,7 +232,7 @@ async function resolveUser(ctx: Ctx): Promise<AuthUser | null> {
   const id = await sha256Hex(token);
   const { data, error } = await ctx.db
     .from('sessions')
-    .select('id, expires_at, users(id, name, username, role, teacher_id, kiosk_pin_hash, is_active)')
+    .select('id, expires_at, users(id, name, username, role, teacher_id, photo_path, kiosk_pin_hash, is_active)')
     .eq('id', id)
     .maybeSingle();
   if (error || !data) return null;
@@ -252,12 +252,16 @@ async function resolveUser(ctx: Ctx): Promise<AuthUser | null> {
     ctx.cookies.push(sessionCookie(token, ctx.secure));
   }
 
-  const userRow = row as Pick<UserRow, 'id' | 'name' | 'username' | 'role' | 'teacher_id' | 'kiosk_pin_hash' | 'is_active'>;
+  const userRow = row as Pick<
+    UserRow,
+    'id' | 'name' | 'username' | 'role' | 'teacher_id' | 'photo_path' | 'kiosk_pin_hash' | 'is_active'
+  >;
   const teacherId = userRow.teacher_id ? Number(userRow.teacher_id) : null;
   const [homerooms, teacherAccess] = await Promise.all([
     userRow.role === 'wali_kelas' ? homeroomClassIds(ctx.db, teacherId) : Promise.resolve([]),
     loadTeacherAccess(ctx.db, userRow.role, teacherId),
   ]);
+  const userPhotoUrl = resolveEntityPhotoUrl('users', userRow.id, userRow.photo_path ?? null);
 
   return {
     id: Number(userRow.id),
@@ -265,7 +269,7 @@ async function resolveUser(ctx: Ctx): Promise<AuthUser | null> {
     username: userRow.username,
     role: userRow.role,
     teacher_id: teacherId,
-    photoUrl: teacherAccess.photoUrl,
+    photoUrl: userPhotoUrl ?? teacherAccess.photoUrl,
     kiosk_pin_hash: userRow.kiosk_pin_hash,
     is_active: Boolean(userRow.is_active),
     homeroomClassIds: homerooms,

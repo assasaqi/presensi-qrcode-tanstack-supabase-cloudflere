@@ -63,6 +63,7 @@ export interface UserRow {
   password_hash: string;
   role: Role;
   teacher_id: number | null;
+  photo_path?: string | null;
   kiosk_pin_hash: string | null;
   is_active: boolean;
 }

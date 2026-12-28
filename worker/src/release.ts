@@ -2,15 +2,13 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.6.0',
+  version: '2.7.0',
   releasedAt: '28 Desember 2026',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Pemisahan data kelas, siswa, jadwal mengajar, dan jadwal piket per tahun ajaran aktif serta fitur Tarik Data dari periode sebelumnya',
-    'Desain baru Kartu QR 2 sisi (depan foto 3×4 & biodata, belakang QR Code) dengan ukuran proporsional web, JPG, cetak, dan PDF serta logo lembaga di tengah QR',
-    'Dropdown pilihan tahun ajaran 2025/2026 s.d. 2027/2028 dan penyederhanaan informasi periode & kartu siswa',
-    'Perbaikan notifikasi suara kelas siswa saat pemindaian QR Kiosk dan perbaikan klik pemilih tanggal di dalam dialog',
+    'Fitur unggah foto akun pengguna di halaman Pengaturan → Akun & PIN Pemindai QR lengkap dengan kompresi otomatis, kolom Foto, dan pembersihan foto lama',
+    'Integrasi avatar menu akun header dengan foto akun pengguna, foto profil guru terkait, atau logo lembaga secara otomatis',
   ],
 } as const;
 

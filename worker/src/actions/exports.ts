@@ -537,7 +537,14 @@ export async function schoolLogoAction(ctx: Ctx): Promise<Response> {
 /** GET /photos/:target/:id — layani foto guru atau siswa dari Storage (terautentikasi). */
 export async function entityPhotoAction(ctx: Ctx, target: string, entityId: number): Promise<Response> {
   await requireUser(ctx);
-  const table = target === 'teachers' ? 'teachers' : target === 'students' ? 'students' : null;
+  const table =
+    target === 'teachers'
+      ? 'teachers'
+      : target === 'students'
+        ? 'students'
+        : target === 'users'
+          ? 'users'
+          : null;
   if (!table) return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
 
   const { data, error } = await ctx.db.from(table).select('photo_path').eq('id', entityId).maybeSingle();

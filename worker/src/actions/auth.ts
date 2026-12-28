@@ -14,6 +14,7 @@ import {
 } from '../context';
 import { hashSecret, verifySecret } from '../crypto';
 import { renderPath } from '../render';
+import { resolveEntityPhotoUrl } from '../serialize';
 import type { UserRow } from '../types';
 import { failure, rawText, readBody, text } from '../validate';
 
@@ -115,13 +116,15 @@ export async function loginAction(ctx: Ctx): Promise<Response> {
     loadTeacherAccess(ctx.db, user.role, teacherId, setting?.timezone),
   ]);
 
+  const userPhotoUrl = resolveEntityPhotoUrl('users', user.id, user.photo_path ?? null);
+
   ctx.user = {
     id: Number(user.id),
     name: user.name,
     username: user.username,
     role: user.role,
     teacher_id: teacherId,
-    photoUrl: teacherAccess.photoUrl,
+    photoUrl: userPhotoUrl ?? teacherAccess.photoUrl,
     kiosk_pin_hash: user.kiosk_pin_hash,
     is_active: Boolean(user.is_active),
     homeroomClassIds: homerooms,
