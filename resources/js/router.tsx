@@ -15,18 +15,69 @@ import { queryClient, setFlashMessage } from './lib/queryClient';
 import LoginPage from './pages/LoginPage';
 import type { Role, SharedPageProps, User } from './types/attendance';
 
-const DashboardPage = lazy(() => import('./pages/DashboardPage'));
-const GuruPage = lazy(() => import('./pages/GuruPage'));
-const GuruCardPage = lazy(() => import('./pages/GuruCardPage'));
-const KioskPage = lazy(() => import('./pages/KioskPage'));
-const ReportsPage = lazy(() => import('./pages/ReportsPage'));
-const MonthlyReportPage = lazy(() => import('./pages/MonthlyReportPage'));
-const MasterDataPage = lazy(() => import('./pages/MasterDataPage'));
-const CalendarPage = lazy(() => import('./pages/CalendarPage'));
-const PicketSchedulePage = lazy(() => import('./pages/PicketSchedulePage'));
-const TeachingSchedulePage = lazy(() => import('./pages/TeachingSchedulePage'));
-const TeachingScheduleRecapPage = lazy(() => import('./pages/TeachingScheduleRecapPage'));
-const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const CHUNK_RELOAD_KEY = 'pqr_chunk_reload_at';
+const CHUNK_RELOAD_COOLDOWN_MS = 15_000;
+
+function isDynamicImportError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /dynamically imported module|Failed to fetch|Loading chunk|Importing a module script failed/i.test(msg);
+}
+
+function tryReloadOnceForChunk(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const prev = Number(window.sessionStorage.getItem(CHUNK_RELOAD_KEY) ?? '0');
+    const now = Date.now();
+    if (Number.isFinite(prev) && now - prev < CHUNK_RELOAD_COOLDOWN_MS) return false;
+    window.sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now));
+    window.location.reload();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    if (tryReloadOnceForChunk()) {
+      event.preventDefault();
+    }
+  });
+}
+
+function lazyWithRetry<T extends ComponentType<Record<string, never>>>(
+  importer: () => Promise<{ default: T }>,
+) {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch (firstErr) {
+      if (!isDynamicImportError(firstErr)) throw firstErr;
+      await new Promise((r) => window.setTimeout(r, 400));
+      try {
+        return await importer();
+      } catch (secondErr) {
+        if (tryReloadOnceForChunk()) {
+          return new Promise<{ default: T }>(() => {});
+        }
+        throw secondErr;
+      }
+    }
+  });
+}
+
+const DashboardPage = lazyWithRetry(() => import('./pages/DashboardPage'));
+const GuruPage = lazyWithRetry(() => import('./pages/GuruPage'));
+const GuruCardPage = lazyWithRetry(() => import('./pages/GuruCardPage'));
+const KioskPage = lazyWithRetry(() => import('./pages/KioskPage'));
+const ReportsPage = lazyWithRetry(() => import('./pages/ReportsPage'));
+const MonthlyReportPage = lazyWithRetry(() => import('./pages/MonthlyReportPage'));
+const MasterDataPage = lazyWithRetry(() => import('./pages/MasterDataPage'));
+const CalendarPage = lazyWithRetry(() => import('./pages/CalendarPage'));
+const PicketSchedulePage = lazyWithRetry(() => import('./pages/PicketSchedulePage'));
+const TeachingSchedulePage = lazyWithRetry(() => import('./pages/TeachingSchedulePage'));
+const TeachingScheduleRecapPage = lazyWithRetry(() => import('./pages/TeachingScheduleRecapPage'));
+const SettingsPage = lazyWithRetry(() => import('./pages/SettingsPage'));
 
 export interface RouterContext {
   queryClient: typeof queryClient;
@@ -213,6 +264,26 @@ export const router = createRouter({
   context: { queryClient },
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
+  defaultErrorComponent: ({ error, reset }) => (
+    <div style={{ padding: '2.5rem', textAlign: 'center', maxWidth: '32rem', margin: '0 auto' }}>
+      <h1 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>Halaman gagal dimuat</h1>
+      <p className="cell-sub" style={{ marginBottom: '1rem' }}>
+        {isDynamicImportError(error)
+          ? 'Aplikasi baru saja diperbarui atau koneksi jaringan sempat terputus. Silakan muat ulang halaman.'
+          : error instanceof Error
+            ? error.message
+            : 'Terjadi kesalahan saat memuat halaman.'}
+      </p>
+      <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+        <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+          Muat Ulang Halaman
+        </button>
+        <button type="button" className="btn" onClick={() => reset()}>
+          Coba Lagi
+        </button>
+      </div>
+    </div>
+  ),
 });
 
 declare module '@tanstack/react-router' {
