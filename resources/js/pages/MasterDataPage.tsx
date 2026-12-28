@@ -19,6 +19,7 @@ import {
   UserPlus,
 } from '@phosphor-icons/react';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { CarryOverModal } from '../components/CarryOverModal';
 import { NativeDialog } from '../components/NativeDialog';
 import { PhotoUploadField } from '../components/PhotoUploadField';
@@ -720,33 +721,23 @@ export default function MasterDataPage() {
         <div className="page-header no-print">
           <div>
             <h1 className="page-title">{pageTitle}</h1>
+            <p className="page-subtitle">
+              {isWali
+                ? 'Unduh dan cetak kartu QR untuk siswa kelas perwalian Anda.'
+                : tab === 'students'
+                  ? 'Kelola biodata siswa, kelas, status aktif, dan impor data.'
+                  : tab === 'teachers'
+                    ? isWakaOnly
+                      ? 'Kelola jabatan dan tugas tambahan guru.'
+                      : 'Kelola data guru, jabatan, tugas tambahan, dan akun login.'
+                    : tab === 'classes'
+                      ? 'Kelola daftar rombongan belajar, tingkat kelas, dan wali kelas.'
+                      : 'Unduh dan cetak kartu QR identitas guru maupun siswa.'}
+            </p>
           </div>
 
           {!isWali && tab === 'students' && (
-            <div className="page-actions panel-table-actions no-print">
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setCarryOverScope('students')}
-                aria-label="Tarik Data Siswa dari periode lama"
-                title="Tarik Data dari periode sebelumnya"
-              >
-                <md-ripple />
-                <ClockCounterClockwise size={16} className="icon-indigo" aria-hidden="true" />
-                <span>Tarik Data</span>
-              </button>
-
-              <a
-                href="/import-template/students"
-                className="btn btn-sm"
-                aria-label="Unduh Template Excel Siswa"
-                title="Template Excel"
-              >
-                <md-ripple />
-                <DownloadSimple size={16} className="icon-green" aria-hidden="true" />
-                <span>Template Excel</span>
-              </a>
-
+            <>
               <input
                 ref={studentImportRef}
                 type="file"
@@ -754,45 +745,59 @@ export default function MasterDataPage() {
                 className="visually-hidden"
                 onChange={(e) => handleImportUpload('students', e.currentTarget)}
               />
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => studentImportRef.current?.click()}
-                aria-label="Impor Excel atau CSV Siswa"
-                title="Impor Excel/CSV"
-              >
-                <md-ripple />
-                <UploadSimple size={16} className="icon-teal" aria-hidden="true" />
-                <span>Impor</span>
-              </button>
+              <TopbarPageActions>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setCarryOverScope('students')}
+                  aria-label="Tarik Data Siswa dari periode lama"
+                  title="Tarik Data dari periode sebelumnya"
+                >
+                  <md-ripple />
+                  <ClockCounterClockwise size={16} className="icon-indigo" aria-hidden="true" />
+                  <span>Tarik Data</span>
+                </button>
 
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={openStudentCreate}
-                aria-label="Tambah Siswa"
-                title="Tambah Siswa"
-              >
-                <md-ripple />
-                <Plus size={16} aria-hidden="true" />
-                <span>Tambah Siswa</span>
-              </button>
-            </div>
+                <a
+                  href="/import-template/students"
+                  className="btn btn-sm"
+                  aria-label="Unduh Template Excel Siswa"
+                  title="Template Excel"
+                >
+                  <md-ripple />
+                  <DownloadSimple size={16} className="icon-green" aria-hidden="true" />
+                  <span>Template Excel</span>
+                </a>
+
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => studentImportRef.current?.click()}
+                  aria-label="Impor Excel atau CSV Siswa"
+                  title="Impor Excel/CSV"
+                >
+                  <md-ripple />
+                  <UploadSimple size={16} className="icon-teal" aria-hidden="true" />
+                  <span>Impor</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={openStudentCreate}
+                  aria-label="Tambah Siswa"
+                  title="Tambah Siswa"
+                >
+                  <md-ripple />
+                  <Plus size={16} aria-hidden="true" />
+                  <span>Tambah Siswa</span>
+                </button>
+              </TopbarPageActions>
+            </>
           )}
 
           {!isWali && tab === 'teachers' && !isWakaOnly && (
-            <div className="page-actions panel-table-actions no-print">
-              <a
-                href="/import-template/teachers"
-                className="btn btn-sm"
-                aria-label="Unduh Template Excel Guru"
-                title="Template Excel"
-              >
-                <md-ripple />
-                <DownloadSimple size={16} className="icon-green" aria-hidden="true" />
-                <span>Template Excel</span>
-              </a>
-
+            <>
               <input
                 ref={teacherImportRef}
                 type="file"
@@ -800,34 +805,47 @@ export default function MasterDataPage() {
                 className="visually-hidden"
                 onChange={(e) => handleImportUpload('teachers', e.currentTarget)}
               />
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => teacherImportRef.current?.click()}
-                aria-label="Impor Excel atau CSV Guru"
-                title="Impor Excel/CSV"
-              >
-                <md-ripple />
-                <UploadSimple size={16} className="icon-teal" aria-hidden="true" />
-                <span>Impor</span>
-              </button>
+              <TopbarPageActions>
+                <a
+                  href="/import-template/teachers"
+                  className="btn btn-sm"
+                  aria-label="Unduh Template Excel Guru"
+                  title="Template Excel"
+                >
+                  <md-ripple />
+                  <DownloadSimple size={16} className="icon-green" aria-hidden="true" />
+                  <span>Template Excel</span>
+                </a>
 
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={openTeacherCreate}
-                aria-label="Tambah Guru"
-                title="Tambah Guru"
-              >
-                <md-ripple />
-                <Plus size={16} aria-hidden="true" />
-                <span>Tambah Guru</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => teacherImportRef.current?.click()}
+                  aria-label="Impor Excel atau CSV Guru"
+                  title="Impor Excel/CSV"
+                >
+                  <md-ripple />
+                  <UploadSimple size={16} className="icon-teal" aria-hidden="true" />
+                  <span>Impor</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={openTeacherCreate}
+                  aria-label="Tambah Guru"
+                  title="Tambah Guru"
+                >
+                  <md-ripple />
+                  <Plus size={16} aria-hidden="true" />
+                  <span>Tambah Guru</span>
+                </button>
+              </TopbarPageActions>
+            </>
           )}
 
           {!isWali && tab === 'classes' && (
-            <div className="page-actions panel-table-actions no-print">
+            <TopbarPageActions>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -851,11 +869,11 @@ export default function MasterDataPage() {
                 <Plus size={16} aria-hidden="true" />
                 <span>Tambah Kelas</span>
               </button>
-            </div>
+            </TopbarPageActions>
           )}
 
           {tab === 'cards' && (
-            <div className="page-actions panel-table-actions no-print">
+            <TopbarPageActions>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -868,7 +886,7 @@ export default function MasterDataPage() {
                 <Printer size={16} className="icon-indigo" aria-hidden="true" />
                 <span>Cetak</span>
               </button>
-            </div>
+            </TopbarPageActions>
           )}
         </div>
 

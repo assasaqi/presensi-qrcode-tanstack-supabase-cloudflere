@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
+import { TopbarLiveStatus, TopbarPageActions } from '../components/AuthenticatedLayout';
 import { DatePickerInput } from '../components/DatePickerInput';
 import { NativeDialog } from '../components/NativeDialog';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
@@ -153,7 +154,7 @@ function buildLogChanges(log: AttendanceLog) {
     ]),
   );
 
-  const changes: Array<{ key: string; label: string; oldText: string; newText: string; hasOld: boolean }> = [];
+  const changes: Array<{ key: string; label: string; oldText: string; newText: string; showArrow: boolean }> = [];
   for (const key of keys) {
     const hasOldKey = Boolean(oldValues && Object.prototype.hasOwnProperty.call(oldValues, key));
     const hasNewKey = Boolean(newValues && Object.prototype.hasOwnProperty.call(newValues, key));
@@ -162,11 +163,18 @@ function buildLogChanges(log: AttendanceLog) {
       const oldText = formatLogValue(key, oldValues?.[key]);
       const newText = formatLogValue(key, newValues?.[key]);
       if (oldText === newText) continue;
-      changes.push({ key, label, oldText, newText, hasOld: true });
+      changes.push({
+        key,
+        label,
+        oldText: oldText === '—' ? '' : oldText,
+        newText,
+        showArrow: true,
+      });
     } else if (hasNewKey) {
-      changes.push({ key, label, oldText: '', newText: formatLogValue(key, newValues?.[key]), hasOld: false });
+      changes.push({ key, label, oldText: '', newText: formatLogValue(key, newValues?.[key]), showArrow: false });
     } else if (hasOldKey) {
-      changes.push({ key, label, oldText: formatLogValue(key, oldValues?.[key]), newText: '—', hasOld: true });
+      const oldText = formatLogValue(key, oldValues?.[key]);
+      changes.push({ key, label, oldText: oldText === '—' ? '' : oldText, newText: '—', showArrow: true });
     }
   }
   return changes;
@@ -623,6 +631,7 @@ export default function ReportsPage() {
   return (
     <>
       <Head title={pageTitle} />
+      {tab === 'logs' && <TopbarLiveStatus />}
 
       <div className="report-page">
         <PrintReportHeader
@@ -634,10 +643,19 @@ export default function ReportsPage() {
         <div className="page-header no-print">
           <div>
             <h1 className="page-title">{pageTitle}</h1>
+            <p className="page-subtitle">
+              {tab === 'logs'
+                ? 'Catatan perubahan status, koreksi manual, dan riwayat aksi kehadiran.'
+                : isTeacher
+                  ? 'Pantau, perbarui, dan ekspor catatan kehadiran harian guru.'
+                  : isWaliOnly
+                    ? 'Pantau kehadiran harian serta input sakit atau izin siswa perwalian.'
+                    : 'Pantau, perbarui, dan ekspor catatan kehadiran harian siswa.'}
+            </p>
           </div>
 
           {tab === 'daily' && (
-            <div className="page-actions panel-table-actions no-print">
+            <TopbarPageActions>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -661,7 +679,7 @@ export default function ReportsPage() {
                   <span>Generate Alpa</span>
                 </button>
               )}
-            </div>
+            </TopbarPageActions>
           )}
         </div>
 
@@ -831,10 +849,6 @@ export default function ReportsPage() {
                   Jejak audit input manual, koreksi admin, dan penutupan alpa otomatis
                 </div>
               </div>
-              <span className="status-tag" data-tone="neutral">
-                <ClockCounterClockwise size={13} className="icon-purple" aria-hidden="true" />
-                <span className="num">{filteredLogs.length} dari {logs.length} entri</span>
-              </span>
             </div>
 
             <div className="audit-log-toolbar no-print">
@@ -923,11 +937,9 @@ export default function ReportsPage() {
                                 {changes.map((change) => (
                                   <li key={change.key} className="audit-diff-item">
                                     <span className="audit-diff-label">{change.label}</span>
-                                    {change.hasOld && (
-                                      <>
-                                        <span className="audit-diff-old">{change.oldText}</span>
-                                        <ArrowRight size={12} className="audit-diff-arrow icon-indigo" aria-hidden="true" />
-                                      </>
+                                    {change.oldText && <span className="audit-diff-old">{change.oldText}</span>}
+                                    {change.showArrow && (
+                                      <ArrowRight size={12} className="audit-diff-arrow icon-indigo" aria-hidden="true" />
                                     )}
                                     <span className="audit-diff-new">{change.newText}</span>
                                   </li>

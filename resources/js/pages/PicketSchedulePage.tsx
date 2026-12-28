@@ -1,5 +1,6 @@
-import { CalendarDots, ClockCounterClockwise, PencilSimple, Plus, Printer, Trash } from '@phosphor-icons/react';
+import { ClockCounterClockwise, PencilSimple, Plus, Printer, Trash } from '@phosphor-icons/react';
 import { FormEvent, useMemo, useState } from 'react';
+import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { CarryOverModal } from '../components/CarryOverModal';
 import { NativeDialog } from '../components/NativeDialog';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
@@ -316,35 +317,40 @@ export default function PicketSchedulePage() {
         <div className="page-header no-print">
           <div>
             <h1 className="page-title">Jadwal Piket</h1>
+            <p className="page-subtitle">
+              {canManage
+                ? 'Atur penugasan piket harian guru beserta jam tugas dan kegiatannya.'
+                : 'Daftar jadwal piket harian guru dan pembagian tugasnya.'}
+            </p>
           </div>
 
-          <div className="page-actions panel-table-actions no-print">
-            <button type="button" className="btn btn-tonal" onClick={() => window.print()}>
-              <Printer size={18} className="icon-indigo" aria-hidden="true" />
+          <TopbarPageActions>
+            <button type="button" className="btn btn-tonal btn-sm" onClick={() => window.print()}>
+              <Printer size={16} className="icon-indigo" aria-hidden="true" />
               <span>Cetak</span>
             </button>
             {canManage && (
               <>
                 <button
                   type="button"
-                  className="btn btn-tonal"
+                  className="btn btn-tonal btn-sm"
                   onClick={() => setCarryOverOpen(true)}
                 >
-                  <ClockCounterClockwise size={18} className="icon-indigo" aria-hidden="true" />
+                  <ClockCounterClockwise size={16} className="icon-indigo" aria-hidden="true" />
                   <span>Tarik Data</span>
                 </button>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary btn-sm"
                   onClick={() => openCreate(firstEmptyDay)}
                   disabled={teachers.length === 0}
                 >
-                  <Plus size={18} aria-hidden="true" />
+                  <Plus size={16} aria-hidden="true" />
                   <span>Tambah</span>
                 </button>
               </>
             )}
-          </div>
+          </TopbarPageActions>
         </div>
 
         <div className="schedule-toolbar no-print">
@@ -366,10 +372,6 @@ export default function PicketSchedulePage() {
         <section className="panel-table picket-panel" aria-label="Jadwal piket guru mingguan">
           <div className="panel-table-head">
             <h2 className="panel-table-title">Jadwal Piket Mingguan</h2>
-            <span className="status-tag" data-tone="neutral">
-              <CalendarDots size={14} className="icon-teal" aria-hidden="true" />
-              <span className="num">{schedules.length} penugasan</span>
-            </span>
           </div>
 
           <div

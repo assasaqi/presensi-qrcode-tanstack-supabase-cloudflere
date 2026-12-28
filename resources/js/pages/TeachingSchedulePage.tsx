@@ -9,6 +9,7 @@ import {
 import { FormEvent, useMemo, useState } from 'react';
 import { CarryOverModal } from '../components/CarryOverModal';
 import { NativeDialog } from '../components/NativeDialog';
+import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { Head, Link, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { getTodayIso } from '../services/date';
@@ -486,47 +487,50 @@ export default function TeachingSchedulePage() {
         <div className="page-header no-print">
           <div>
             <h1 className="page-title">Jadwal Mengajar</h1>
+            <p className="page-subtitle">
+              Atur jadwal mengajar mingguan guru per hari, mata pelajaran, dan jam pelajaran.
+            </p>
           </div>
 
-          <div className="page-actions panel-table-actions no-print">
+          <TopbarPageActions>
             <button
               type="button"
-              className="btn btn-tonal"
+              className="btn btn-tonal btn-sm"
               onClick={() => setCarryOverOpen(true)}
             >
-              <ClockCounterClockwise size={18} className="icon-indigo" aria-hidden="true" />
+              <ClockCounterClockwise size={16} className="icon-indigo" aria-hidden="true" />
               <span>Tarik Data</span>
             </button>
             <button
               type="button"
-              className="btn btn-tonal"
+              className="btn btn-tonal btn-sm"
               onClick={() => setGenerateOpen(true)}
               disabled={teachers.length === 0 || classes.length === 0}
             >
-              <Sparkle size={18} className="icon-teal" aria-hidden="true" />
+              <Sparkle size={16} className="icon-teal" aria-hidden="true" />
               <span>Buat Otomatis</span>
             </button>
             <button
               type="button"
-              className="btn btn-tonal"
+              className="btn btn-tonal btn-sm"
               onClick={() => {
                 setClearTarget('all');
                 setClearOpen(true);
               }}
               disabled={schedules.length === 0}
             >
-              <Trash size={18} className="icon-red" aria-hidden="true" />
+              <Trash size={16} className="icon-red" aria-hidden="true" />
               <span>Kosongkan Jadwal</span>
             </button>
-            <Link href="/teaching-schedules/recap" className="btn btn-tonal">
-              <ChartBar size={18} className="icon-pink" aria-hidden="true" />
+            <Link href="/teaching-schedules/recap" className="btn btn-tonal btn-sm">
+              <ChartBar size={16} className="icon-pink" aria-hidden="true" />
               <span>Rekap Jam</span>
             </Link>
-            <button type="button" className="btn btn-primary" onClick={() => openCreate()}>
-              <Plus size={18} aria-hidden="true" />
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => openCreate()}>
+              <Plus size={16} aria-hidden="true" />
               <span>Tambah Jadwal</span>
             </button>
-          </div>
+          </TopbarPageActions>
         </div>
 
         <div className="schedule-toolbar no-print">

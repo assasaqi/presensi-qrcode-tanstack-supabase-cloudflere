@@ -631,10 +631,12 @@ export function AppTopbar({
   kioskLocked = false,
   onRequestUnlock,
   topbarSlotRef,
+  topbarCenterSlotRef,
 }: {
   kioskLocked?: boolean;
   onRequestUnlock?: () => void;
   topbarSlotRef?: (element: HTMLDivElement | null) => void;
+  topbarCenterSlotRef?: (element: HTMLDivElement | null) => void;
 }) {
   const { props, url } = usePage<SharedPageProps>();
   const { mutate, flushAll } = useAppNavigation();
@@ -670,6 +672,8 @@ export function AppTopbar({
             </div>
           )}
         </div>
+
+        <div className="topbar-center-slot" ref={topbarCenterSlotRef} />
 
         <div className="topbar-actions">
           <div className="topbar-kiosk-slot" ref={topbarSlotRef} />

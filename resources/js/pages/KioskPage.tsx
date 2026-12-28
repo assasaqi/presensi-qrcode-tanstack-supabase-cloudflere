@@ -10,12 +10,11 @@ import {
   SpeakerHigh,
   SpeakerSlash,
   WarningCircle,
-  WifiHigh,
   WifiSlash,
 } from '@phosphor-icons/react';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { useKioskShell } from '../components/AuthenticatedLayout';
+import { TopbarLiveStatus, useKioskShell, useLiveOnlineStatus } from '../components/AuthenticatedLayout';
+import { EntityAvatar } from '../components/EntityAvatar';
 import { NativeDialog } from '../components/NativeDialog';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { StatusTag } from '../components/StatusTag';
@@ -72,20 +71,12 @@ export default function KioskPage() {
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
-  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
-  const { kioskLocked, setKioskLocked, registerUnlockHandler, topbarAccessorySlot } = useKioskShell();
+  const isOnline = useLiveOnlineStatus();
+  const { kioskLocked, setKioskLocked, registerUnlockHandler } = useKioskShell();
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [unlockCredential, setUnlockCredential] = useState('');
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [verifyingUnlock, setVerifyingUnlock] = useState(false);
-  const [clockText, setClockText] = useState(() =>
-    new Date().toLocaleTimeString('id-ID', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    }),
-  );
 
   const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
   const scanningRef = useRef(false);
@@ -104,17 +95,6 @@ export default function KioskPage() {
   useEffect(() => {
     mutedRef.current = muted;
   }, [muted]);
-
-  useEffect(() => {
-    const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
-  }, []);
 
   const unlockAudioFeedback = useCallback(() => {
     if (mutedRef.current) return;
@@ -183,20 +163,6 @@ export default function KioskPage() {
       releaseWakeLock();
     };
   }, [kioskLocked]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setClockText(
-        new Date().toLocaleTimeString('id-ID', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false,
-        }),
-      );
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const refreshToday = useCallback(async () => {
     try {
@@ -473,23 +439,8 @@ export default function KioskPage() {
     return <WarningCircle size={28} weight="fill" aria-hidden="true" />;
   };
 
-  const kioskTopbarControls = (
-    <div className="kiosk-topbar-actions">
-      <div
-        className="status-tag status-tag-icon"
-        data-tone={isOnline ? 'ok' : 'err'}
-        role="status"
-        aria-label={isOnline ? 'Terhubung ke server' : 'Terputus dari server'}
-        title={isOnline ? 'Terhubung ke server' : 'Tidak ada koneksi internet/LAN'}
-      >
-        {isOnline ? <WifiHigh size={16} aria-hidden="true" /> : <WifiSlash size={16} aria-hidden="true" />}
-      </div>
-
-      <div className="status-tag kiosk-clock" data-tone="info" title="Waktu saat ini">
-        <Clock size={16} aria-hidden="true" />
-        <span className="num">{clockText}</span>
-      </div>
-
+  const kioskExtraControls = (
+    <>
       <button
         type="button"
         className="btn btn-icon-only btn-sm"
@@ -525,20 +476,22 @@ export default function KioskPage() {
           <LockKey size={16} className="icon-amber" aria-hidden="true" />
         </button>
       )}
-    </div>
+    </>
   );
 
   return (
     <>
       <Head title="Pemindai QR" />
-      {topbarAccessorySlot ? createPortal(kioskTopbarControls, topbarAccessorySlot) : null}
 
       <div className="kiosk-stage">
         <div className="page-header">
           <div>
             <h1 className="page-title">Pemindai QR</h1>
+            <p className="page-subtitle">Pindai kartu QR untuk mencatat kehadiran masuk dan pulang.</p>
           </div>
-          {!topbarAccessorySlot && kioskTopbarControls}
+          <TopbarLiveStatus isOnline={isOnline} fallbackInPlace>
+            {kioskExtraControls}
+          </TopbarLiveStatus>
         </div>
 
         {!isOnline && (
@@ -673,6 +626,7 @@ export default function KioskPage() {
                 <thead>
                   <tr>
                     <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
+                    <th scope="col" className="col-num-center" style={{ inlineSize: '4.25rem' }}>Foto</th>
                     <SortableTh label="Nama" sortKey="name" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem', maxInlineSize: '14rem' }} />
                     <SortableTh label="Peran" sortKey="role" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
                     <SortableTh label="Masuk" sortKey="checkIn" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
@@ -683,7 +637,7 @@ export default function KioskPage() {
                 <tbody>
                   {sortedAttendances.length === 0 ? (
                     <tr>
-                      <td colSpan={6} style={{ textAlign: 'center', padding: '1.5rem' }}>
+                      <td colSpan={7} style={{ textAlign: 'center', padding: '1.5rem' }}>
                         Belum ada pemindaian hari ini.
                       </td>
                     </tr>
@@ -693,12 +647,17 @@ export default function KioskPage() {
                       const teacher = isTeacher ? teacherMap.get(rec.attendableId) : undefined;
                       const student = !isTeacher ? studentMap.get(rec.attendableId) : undefined;
                       const className = student ? classMap.get(student.classId)?.name ?? '-' : null;
+                      const entityName = teacher?.name ?? student?.name ?? `#${rec.attendableId}`;
+                      const entityPhotoUrl = teacher?.photoUrl ?? student?.photoUrl;
                       return (
                         <tr key={rec.id}>
                           <td className="num">{idx + 1}</td>
+                          <td className="col-num-center col-photo-cell">
+                            <EntityAvatar photoUrl={entityPhotoUrl} name={entityName} />
+                          </td>
                           <td className="cell-wrap">
                             <div className="cell-two-lines" style={{ fontWeight: 600 }}>
-                              {teacher?.name ?? student?.name ?? `#${rec.attendableId}`}
+                              {entityName}
                             </div>
                             {className && <div className="cell-sub">{className}</div>}
                           </td>

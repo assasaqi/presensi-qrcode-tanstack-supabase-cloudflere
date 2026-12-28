@@ -6,6 +6,7 @@ import {
   UserCheck,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { MonthPickerInput } from '../components/DatePickerInput';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
@@ -187,7 +188,7 @@ export default function GuruPage() {
   );
 
   const actionsNode = (
-    <div className="page-actions panel-table-actions no-print">
+    <TopbarPageActions>
       <button
         type="button"
         className="btn btn-sm"
@@ -199,7 +200,7 @@ export default function GuruPage() {
         <Printer size={16} className="icon-indigo" aria-hidden="true" />
         <span>Cetak</span>
       </button>
-    </div>
+    </TopbarPageActions>
   );
 
   const printTitle =
@@ -232,16 +233,20 @@ export default function GuruPage() {
         <div className="page-header no-print">
           <div>
             <h1 className="page-title">{tab === 'schedule' ? 'Jadwal Mengajar' : 'Presensi Saya'}</h1>
-            <div className="cell-sub" style={{ marginTop: '0.25rem' }}>
+            <p className="page-subtitle">
               {teacher.position}
               {teacher.nip ? ` · PegID ${teacher.nip}` : ''}
-            </div>
+              {' — '}
+              {tab === 'schedule'
+                ? 'Daftar jadwal mengajar mingguan Anda.'
+                : 'Pantau status kehadiran hari ini dan rekap bulanan Anda.'}
+            </p>
           </div>
 
           {tab === 'daily' && actionsNode}
 
           {tab === 'schedule' && (
-            <div className="page-actions panel-table-actions no-print">
+            <TopbarPageActions>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -250,7 +255,7 @@ export default function GuruPage() {
                 <Printer size={16} className="icon-indigo" aria-hidden="true" />
                 <span>Cetak</span>
               </button>
-            </div>
+            </TopbarPageActions>
           )}
         </div>
 

@@ -1,5 +1,6 @@
 import { Printer } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
+import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { MonthPickerInput } from '../components/DatePickerInput';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
@@ -91,8 +92,8 @@ function summarizeEntity(
   }
   const total = STATUS_ORDER.reduce((sum, key) => sum + counts[key], 0);
   const present = counts.hadir + counts.terlambat + counts.dinas;
-  const pct = total > 0 ? `${((present / total) * 100).toFixed(1)}%` : '0%';
-  return { ...counts, total, pct };
+  const pctValue = total > 0 ? Math.round((present / total) * 1000) / 10 : 0;
+  return { ...counts, total, pct: `${pctValue}%` };
 }
 
 export default function MonthlyReportPage() {
@@ -261,8 +262,8 @@ export default function MonthlyReportPage() {
       totals.total += row.summary.total;
     }
     const present = totals.hadir + totals.terlambat + totals.dinas;
-    const pct = totals.total > 0 ? `${((present / totals.total) * 100).toFixed(1)}%` : '0%';
-    return { ...totals, pct };
+    const pctValue = totals.total > 0 ? Math.round((present / totals.total) * 1000) / 10 : 0;
+    return { ...totals, pct: `${pctValue}%` };
   }, [sortedMonthlyRows]);
 
   const printTeacherPages = useMemo(() => {
@@ -506,9 +507,14 @@ export default function MonthlyReportPage() {
         <div className="page-header no-print">
           <div>
             <h1 className="page-title">Rekap Bulanan</h1>
+            <p className="page-subtitle">
+              {isWali
+                ? 'Matriks rekapitulasi kehadiran bulanan siswa kelas perwalian Anda.'
+                : 'Matriks rekapitulasi kehadiran bulanan guru dan siswa per kelas.'}
+            </p>
           </div>
 
-          <div className="page-actions panel-table-actions no-print">
+          <TopbarPageActions>
             <button
               type="button"
               className="btn btn-tonal btn-sm"
@@ -545,7 +551,7 @@ export default function MonthlyReportPage() {
               <Printer size={16} className="icon-indigo" aria-hidden="true" />
               <span>Cetak</span>
             </button>
-          </div>
+          </TopbarPageActions>
         </div>
 
         <section className="panel-table">
@@ -633,18 +639,28 @@ export default function MonthlyReportPage() {
                   <SortableTh label="Izin" sortKey="izin" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '4.5rem' }} />
                   {isTeacher && <SortableTh label="Dinas" sortKey="dinas" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '4.75rem' }} />}
                   <SortableTh label="Alpa" sortKey="alpa" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-center" style={{ minInlineSize: '4.5rem' }} />
-                  <SortableTh label="% Kehadiran" sortKey="pct" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-right" style={{ minInlineSize: '7.25rem' }} />
+                  <SortableTh label="% Kehadiran" sortKey="pct" sort={monthlySort} onToggle={(k) => setMonthlySort((s) => nextSort(s, k))} className="col-num-right" style={{ minInlineSize: '7.75rem' }} />
                 </tr>
               </thead>
               <tbody>
                 {sortedMonthlyRows.length === 0 ? (
                   <tr>
-                    <td colSpan={10} style={{ textAlign: 'center', padding: '1.5rem' }}>
+                    <td colSpan={isTeacher ? 10 : 10} style={{ textAlign: 'center', padding: '1.5rem' }}>
                       Belum ada data {isTeacher ? 'guru' : 'siswa'} yang cocok.
                     </td>
                   </tr>
                 ) : (
-                  sortedMonthlyRows.map(({ entity, summary, group }, idx) => (
+                  sortedMonthlyRows.map(({ entity, summary, group, pctNum }, idx) => {
+                    const clampedPct = Math.max(0, Math.min(100, pctNum));
+                    const pctTone =
+                      summary.total === 0
+                        ? 'neutral'
+                        : clampedPct >= 85
+                          ? 'ok'
+                          : clampedPct >= 60
+                            ? 'warn'
+                            : 'err';
+                    return (
                       <tr key={entity.id}>
                         <td className="num">{idx + 1}</td>
                         <td className="cell-wrap" style={{ fontWeight: 600 }}>
@@ -660,9 +676,20 @@ export default function MonthlyReportPage() {
                         <td className="num col-num-center">{summary.izin}</td>
                         {isTeacher && <td className="num col-num-center">{summary.dinas}</td>}
                         <td className="num col-num-center">{summary.alpa}</td>
-                        <td className="num col-num-right">{summary.pct}</td>
+                        <td className="num col-num-right col-pct-cell">
+                          <div className="attendance-pct-meter" data-tone={pctTone}>
+                            <progress
+                              className="attendance-pct-bar"
+                              value={clampedPct}
+                              max={100}
+                              aria-label={`Persentase kehadiran ${entity.name}: ${summary.pct}`}
+                            />
+                            <span className="attendance-pct-value">{summary.pct}</span>
+                          </div>
+                        </td>
                       </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>

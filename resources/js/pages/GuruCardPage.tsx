@@ -1,4 +1,5 @@
 import { DownloadSimple } from '@phosphor-icons/react';
+import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { QrCodeImage } from '../components/QrCodeImage';
 import { Head, usePage } from '../lib/navigation';
 import { downloadQrCardImage } from '../services/qrCardCanvas';
@@ -48,28 +49,31 @@ export default function GuruCardPage() {
         <div className="page-header">
           <div>
             <h1 className="page-title">Kartu QR Saya</h1>
+            <p className="page-subtitle">
+              Unduh kartu QR pribadi Anda dalam format JPG untuk pemindaian presensi.
+            </p>
           </div>
 
-          <div className="page-actions panel-table-actions no-print">
+          <TopbarPageActions>
             <button
               type="button"
-              className="btn btn-tonal"
+              className="btn btn-tonal btn-sm"
               onClick={() => handleDownloadJpg('front')}
               aria-label="Unduh kartu sisi depan format JPG"
             >
-              <DownloadSimple size={18} aria-hidden="true" />
+              <DownloadSimple size={16} aria-hidden="true" />
               <span>Depan JPG</span>
             </button>
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-primary btn-sm"
               onClick={() => handleDownloadJpg('back')}
               aria-label="Unduh kartu sisi belakang QR format JPG"
             >
-              <DownloadSimple size={18} aria-hidden="true" />
+              <DownloadSimple size={16} aria-hidden="true" />
               <span>Belakang JPG</span>
             </button>
-          </div>
+          </TopbarPageActions>
         </div>
 
         <section className="panel-table" aria-label="Kartu QR Saya">

@@ -1,5 +1,6 @@
 import { ArrowLeft, Printer } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
+import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { Head, Link, usePage } from '../lib/navigation';
@@ -82,11 +83,16 @@ export default function TeachingScheduleRecapPage() {
         />
 
         <div className="page-header no-print">
-          <div className="schedule-page-title-row">
-            <h1 className="page-title">Rekap Jadwal Mengajar</h1>
+          <div>
+            <div className="schedule-page-title-row">
+              <h1 className="page-title">Rekap Jadwal Mengajar</h1>
+            </div>
+            <p className="page-subtitle">
+              Ringkasan matriks jadwal mengajar seluruh guru dari Senin sampai Sabtu.
+            </p>
           </div>
 
-          <div className="page-actions panel-table-actions no-print">
+          <TopbarPageActions>
             {canManageSchedules && (
               <Link href="/teaching-schedules" className="btn btn-sm">
                 <ArrowLeft size={16} aria-hidden="true" />
@@ -103,7 +109,7 @@ export default function TeachingScheduleRecapPage() {
               <Printer size={16} className="icon-indigo" aria-hidden="true" />
               <span>Cetak</span>
             </button>
-          </div>
+          </TopbarPageActions>
         </div>
 
         <section className="panel-table">

@@ -38,6 +38,28 @@ export function initHorizontalActionSwipe(): void {
     }
   };
 
+  const syncAllScrollables = () => {
+    for (const el of document.querySelectorAll<HTMLElement>(DRAG_SCROLL_SELECTOR)) {
+      syncScrollableState(el);
+    }
+  };
+
+  let syncFrame = 0;
+  const scheduleSyncAll = () => {
+    if (syncFrame) return;
+    syncFrame = window.requestAnimationFrame(() => {
+      syncFrame = 0;
+      syncAllScrollables();
+    });
+  };
+
+  scheduleSyncAll();
+  window.addEventListener('resize', scheduleSyncAll, { passive: true });
+  if (typeof MutationObserver !== 'undefined') {
+    const observer = new MutationObserver(scheduleSyncAll);
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+
   document.addEventListener(
     'pointerover',
     (event) => {

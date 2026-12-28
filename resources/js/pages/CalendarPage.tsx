@@ -547,6 +547,11 @@ export default function CalendarPage() {
         <div className="page-header">
           <div>
             <h1 className="page-title">Kalender</h1>
+            <p className="page-subtitle">
+              {canManage
+                ? 'Kelola agenda kalender pendidikan madrasah dan daftar hari libur.'
+                : 'Lihat agenda kegiatan madrasah dan daftar hari libur berjalan.'}
+            </p>
           </div>
         </div>
 
@@ -560,16 +565,16 @@ export default function CalendarPage() {
                 <button
                   ref={triggerRef}
                   type="button"
-                  className="calendar-page-year-btn"
+                  className="btn btn-sm calendar-page-year-btn"
                   aria-label={`Pilih tahun, saat ini ${viewYear}`}
                   aria-expanded={isOpen}
                   aria-controls={popoverId}
                   style={{ anchorName } as React.CSSProperties}
                   {...({ popoverTarget: popoverId, popoverTargetAction: 'toggle' } as Record<string, string>)}
                 >
-                  <CalendarBlank size={16} weight="duotone" className="calendar-year-icon" aria-hidden="true" />
+                  <CalendarBlank size={15} className="calendar-year-icon" aria-hidden="true" />
                   <span className="num">{viewYear}</span>
-                  <CaretDown size={14} weight="bold" className="calendar-year-caret" aria-hidden="true" />
+                  <CaretDown size={13} weight="bold" className="calendar-year-caret" aria-hidden="true" />
                 </button>
               </div>
 

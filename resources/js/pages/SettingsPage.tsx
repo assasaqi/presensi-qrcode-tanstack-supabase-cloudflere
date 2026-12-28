@@ -15,6 +15,7 @@ import {
   User as UserIcon,
 } from '@phosphor-icons/react';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { DatePickerInput } from '../components/DatePickerInput';
 import { NativeDialog } from '../components/NativeDialog';
 import { PhotoUploadField } from '../components/PhotoUploadField';
@@ -78,6 +79,14 @@ const TAB_ROUTES: Record<SettingsTab, string> = {
   users: '/settings/users',
   security: '/settings/security',
 };
+
+const SETTINGS_TABS: readonly { id: SettingsTab; label: string }[] = [
+  { id: 'school', label: 'Profil Sekolah' },
+  { id: 'operational', label: 'Operasional' },
+  { id: 'subjects', label: 'Mata Pelajaran' },
+  { id: 'users', label: 'Akun & PIN Pemindai QR' },
+  { id: 'security', label: 'Keamanan & Lokasi' },
+];
 
 const CURRICULUM_OPTIONS = [
   'Kurikulum Merdeka',
@@ -653,56 +662,26 @@ export default function SettingsPage() {
         <div className="page-header no-print">
           <div>
             <h1 className="page-title">Pengaturan</h1>
+            <p className="page-subtitle">
+              Kelola profil madrasah, jam presensi, tahun ajaran, mata pelajaran, akun, dan keamanan.
+            </p>
           </div>
         </div>
 
-        <div className="tablist no-print" role="tablist" aria-label="Kategori Pengaturan">
-          <button
-            type="button"
-            role="tab"
-            className="tab-btn"
-            aria-selected={tab === 'school'}
-            onClick={() => switchTab('school')}
-          >
-            Profil Sekolah
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab-btn"
-            aria-selected={tab === 'operational'}
-            onClick={() => switchTab('operational')}
-          >
-            Operasional
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab-btn"
-            aria-selected={tab === 'subjects'}
-            onClick={() => switchTab('subjects')}
-          >
-            Mata Pelajaran
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab-btn"
-            aria-selected={tab === 'users'}
-            onClick={() => switchTab('users')}
-          >
-            Akun &amp; PIN Pemindai QR
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab-btn"
-            aria-selected={tab === 'security'}
-            onClick={() => switchTab('security')}
-          >
-            Keamanan &amp; Lokasi
-          </button>
-        </div>
+        <TopbarPageActions role="tablist" ariaLabel="Kategori Pengaturan">
+          {SETTINGS_TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              className="tab-btn"
+              aria-selected={tab === item.id}
+              onClick={() => switchTab(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </TopbarPageActions>
 
         {tab === 'school' && (
           <div className="school-profile-layout">
@@ -851,9 +830,9 @@ export default function SettingsPage() {
                   <h2 className="panel-table-title">Daftar Tahun Ajaran</h2>
                   <div className="panel-table-meta">Menentukan rombongan belajar aktif dan cakupan Wali Kelas</div>
                 </div>
-                <button type="button" className="btn btn-primary" onClick={() => setYearModalOpen(true)}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setYearModalOpen(true)}>
                   <md-ripple />
-                  <Plus size={18} aria-hidden="true" />
+                  <Plus size={16} aria-hidden="true" />
                   <span>Tambah Tahun Ajaran</span>
                 </button>
               </div>
@@ -920,9 +899,9 @@ export default function SettingsPage() {
                   <h2 className="panel-table-title">Aturan Jam Masuk &amp; Pulang</h2>
                   <div className="panel-table-meta">Aturan harian atau khusus hari tertentu (misalnya Jumat)</div>
                 </div>
-                <button type="button" className="btn btn-primary" onClick={openRuleCreate}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={openRuleCreate}>
                   <md-ripple />
-                  <Plus size={18} aria-hidden="true" />
+                  <Plus size={16} aria-hidden="true" />
                   <span>Tambah Aturan</span>
                 </button>
               </div>
@@ -1004,9 +983,9 @@ export default function SettingsPage() {
                 <h2 className="panel-table-title">Akun Pengguna &amp; PIN Pemindai QR</h2>
                 <div className="panel-table-meta">Kelola akun Super Admin, Petugas Piket, Kepala Madrasah, dan PIN keluar Pemindai QR</div>
               </div>
-              <button type="button" className="btn btn-primary" onClick={openUserCreate}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={openUserCreate}>
                 <md-ripple />
-                <Plus size={18} aria-hidden="true" />
+                <Plus size={16} aria-hidden="true" />
                 <span>Tambah Akun</span>
               </button>
             </div>
