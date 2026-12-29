@@ -86,8 +86,8 @@ export async function updateSchoolSettingAction(ctx: Ctx): Promise<Response> {
 
   if (has(data, 'name')) {
     const name = text(data, 'name');
-    if (name === '') errors.name = 'Nama sekolah wajib diisi.';
-    else if (name.length > 150) errors.name = 'Nama sekolah maksimal 150 karakter.';
+    if (name === '') errors.name = 'Nama madrasah wajib diisi.';
+    else if (name.length > 150) errors.name = 'Nama madrasah maksimal 150 karakter.';
     else updates.name = name;
   }
   if (has(data, 'npsn')) {
@@ -102,12 +102,12 @@ export async function updateSchoolSettingAction(ctx: Ctx): Promise<Response> {
   }
   if (has(data, 'principal_name')) {
     const v = text(data, 'principal_name');
-    if (v.length > 150) errors.principal_name = 'Nama kepala sekolah maksimal 150 karakter.';
+    if (v.length > 150) errors.principal_name = 'Nama kepala madrasah maksimal 150 karakter.';
     else updates.principal_name = v;
   }
   if (has(data, 'principal_nip')) {
     const v = text(data, 'principal_nip');
-    if (v.length > 40) errors.principal_nip = 'NIP kepala sekolah maksimal 40 karakter.';
+    if (v.length > 40) errors.principal_nip = 'NIP kepala madrasah maksimal 40 karakter.';
     else updates.principal_nip = v === '' ? null : v;
   }
   if (has(data, 'timezone')) {
@@ -237,7 +237,7 @@ export async function updateSchoolSettingAction(ctx: Ctx): Promise<Response> {
           ? 'Pengaturan lokasi presensi Petugas Piket berhasil diperbarui.'
           : section === 'recaptcha'
             ? 'Pengaturan Cloudflare Turnstile berhasil diperbarui.'
-            : 'Pengaturan sekolah berhasil diperbarui.';
+            : 'Pengaturan madrasah berhasil diperbarui.';
   return flashSuccess(ctx, message);
 }
 
@@ -262,7 +262,7 @@ export async function uploadSchoolLogoAction(ctx: Ctx): Promise<Response> {
   }
   if (oldPath && oldPath !== newPath) await removeStoredMedia(ctx, oldPath);
 
-  return flashSuccess(ctx, 'Logo sekolah berhasil diperbarui.');
+  return flashSuccess(ctx, 'Logo madrasah berhasil diperbarui.');
 }
 
 /** DELETE /settings/school/logo */
@@ -275,7 +275,7 @@ export async function deleteSchoolLogoAction(ctx: Ctx): Promise<Response> {
     .update({ logo_path: null, updated_at: NOW() })
     .eq('id', setting.id);
   if (error) throw new Error(error.message);
-  return flashSuccess(ctx, 'Logo sekolah telah dihapus.');
+  return flashSuccess(ctx, 'Logo madrasah telah dihapus.');
 }
 
 // =====================================================================

@@ -696,7 +696,7 @@ export default function ReportsPage() {
                 ? `${
                     selectedHoliday
                       ? `Hari Libur: ${selectedHoliday.name}`
-                      : 'Tanggal ini bukan hari operasional sekolah'
+                      : 'Tanggal ini bukan hari operasional madrasah'
                   } — tombol aksi dinonaktifkan.`
                 : selectedDate < today
                   ? `Tanggal ${formatDisplayDateLong(selectedDate)} sudah lewat — tombol aksi dinonaktifkan.`

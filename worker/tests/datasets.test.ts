@@ -43,7 +43,7 @@ function rec(date: string, status: AttendanceRow['status']): AttendanceRow {
 
 describe('dataset helpers', () => {
   it('principalTitle mendeteksi madrasah', () => {
-    expect(principalTitle(baseSetting)).toBe('Kepala Sekolah');
+    expect(principalTitle(baseSetting)).toBe('Kepala Madrasah');
     expect(principalTitle({ ...baseSetting, name: 'MTs Negeri 2' })).toBe('Kepala Madrasah');
     expect(principalTitle({ ...baseSetting, name: 'MA Al-Hikmah' })).toBe('Kepala Madrasah');
     expect(principalTitle({ ...baseSetting, name: 'MI Miftahul Ulum' })).toBe('Kepala Madrasah');

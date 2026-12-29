@@ -2,13 +2,13 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.10.0',
+  version: '2.11.0',
   releasedAt: '29 Desember 2026',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Perbaikan responsivitas seluruh tab menu Pengaturan di versi tablet dan mobile (tab terpusat & auto-scroll ke tab aktif, ukuran logo sekolah proporsional, kolom tabel pas di tablet, dan grid 2 kolom di tablet)',
-    'Perbaikan fitur gulir horizontal dan efek pudar tepi tombol navigasi di Chrome iPhone (iOS WebKit) agar lebar halaman tidak meluber serta menyembunyikan bar scrollbar di mobile/tablet',
+    'Perbaikan urutan tata letak toolbar Mata Pelajaran di browser mobile agar judul, tombol aksi, filter kurikulum, dan pencarian tersusun rapi ke bawah',
+    'Penyeragaman istilah "sekolah" dan "Kepala Sekolah" menjadi "madrasah" dan "Kepala Madrasah" di seluruh halaman, ekspor laporan, dan pesan sistem',
   ],
 } as const;
 

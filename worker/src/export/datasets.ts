@@ -8,7 +8,7 @@ import type { DocumentPage } from './types';
 
 export function principalTitle(setting: SchoolSettingRow): string {
   if (/\b(madrasah|mi|mts|ma|mak)\b/i.test(setting.name)) return 'Kepala Madrasah';
-  return 'Kepala Sekolah';
+  return 'Kepala Madrasah';
 }
 
 export function statusLabel(status: string | null | undefined): string {

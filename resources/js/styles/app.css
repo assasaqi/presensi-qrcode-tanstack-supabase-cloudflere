@@ -1232,7 +1232,7 @@
     max-inline-size: 100%;
   }
 
-  .panel-table-head > div:first-child:has(.panel-table-title) {
+  .panel-table-head:not(.subject-panel-head) > div:first-child:has(.panel-table-title) {
     flex: 1 1 0%;
   }
 
@@ -8292,6 +8292,8 @@
 }
 
 .subject-head-top {
+  flex: 0 0 auto;
+  inline-size: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -8300,6 +8302,7 @@
 }
 
 .subject-head-top > .panel-table-actions {
+  flex: 0 0 auto;
   inline-size: auto;
   margin-inline: 0;
   margin-inline-start: auto;
@@ -8311,6 +8314,8 @@
 }
 
 .subject-toolbar {
+  flex: 0 0 auto;
+  inline-size: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -8374,7 +8379,7 @@
 
 .subject-per-page .control-input {
   inline-size: auto;
-  min-inline-size: 4.25rem;
+  min-inline-size: 4.75rem;
 }
 
 .subject-search {

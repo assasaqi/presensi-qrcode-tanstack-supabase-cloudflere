@@ -109,7 +109,7 @@ export async function processScan(
   if (!teacher && !student) {
     return {
       httpStatus: 404,
-      body: errorResult(404, 'INVALID_TOKEN', 'err', 'QR Tidak Dikenali', 'Kartu QR tidak terdaftar di data sekolah.', currentTime),
+      body: errorResult(404, 'INVALID_TOKEN', 'err', 'QR Tidak Dikenali', 'Kartu QR tidak terdaftar di data madrasah.', currentTime),
     };
   }
 
@@ -141,7 +141,7 @@ export async function processScan(
   if (!entity.is_active) {
     return {
       httpStatus: 403,
-      body: errorResult(403, 'INACTIVE_ENTITY', 'err', 'Akun Nonaktif', 'Akun ini nonaktif. Hubungi admin sekolah.', currentTime, base),
+      body: errorResult(403, 'INACTIVE_ENTITY', 'err', 'Akun Nonaktif', 'Akun ini nonaktif. Hubungi admin madrasah.', currentTime, base),
     };
   }
 
@@ -150,14 +150,14 @@ export async function processScan(
   if (holiday) {
     return {
       httpStatus: 422,
-      body: errorResult(422, 'HOLIDAY', 'err', 'Hari Libur', `Sekolah libur: ${holiday.name}.`, currentTime, base),
+      body: errorResult(422, 'HOLIDAY', 'err', 'Hari Libur', `Madrasah libur: ${holiday.name}.`, currentTime, base),
     };
   }
 
   if (!operationalDays(setting).includes(dayOfWeek)) {
     return {
       httpStatus: 422,
-      body: errorResult(422, 'NON_OPERATIONAL_DAY', 'err', 'Bukan Hari Sekolah', 'Presensi tidak dibuka hari ini.', currentTime, base),
+      body: errorResult(422, 'NON_OPERATIONAL_DAY', 'err', 'Bukan Hari Madrasah', 'Presensi tidak dibuka hari ini.', currentTime, base),
     };
   }
 
@@ -173,7 +173,7 @@ export async function processScan(
   if (!rule) {
     return {
       httpStatus: 422,
-      body: errorResult(422, 'RULE_NOT_FOUND', 'err', 'Jam Presensi Belum Diatur', 'Jam presensi belum diatur. Hubungi admin sekolah.', currentTime, base),
+      body: errorResult(422, 'RULE_NOT_FOUND', 'err', 'Jam Presensi Belum Diatur', 'Jam presensi belum diatur. Hubungi admin madrasah.', currentTime, base),
     };
   }
 

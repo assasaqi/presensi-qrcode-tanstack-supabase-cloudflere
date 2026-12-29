@@ -414,7 +414,7 @@ export async function requireUser(
 export async function getSetting(ctx: Ctx): Promise<SchoolSettingRow> {
   const { data, error } = await ctx.db.from('school_settings').select('*').order('id').limit(1).maybeSingle();
   if (error) throw new Error(error.message);
-  if (!data) throw new HttpError(500, 'Pengaturan sekolah belum tersedia. Jalankan seeder terlebih dahulu.');
+  if (!data) throw new HttpError(500, 'Pengaturan madrasah belum tersedia. Jalankan seeder terlebih dahulu.');
   return data as SchoolSettingRow;
 }
 

@@ -77,7 +77,7 @@ const TAB_ROUTES: Record<SettingsTab, string> = {
 };
 
 const SETTINGS_TABS: readonly { id: SettingsTab; label: string }[] = [
-  { id: 'school', label: 'Profil Sekolah' },
+  { id: 'school', label: 'Profil Madrasah' },
   { id: 'operational', label: 'Operasional' },
   { id: 'subjects', label: 'Mata Pelajaran' },
   { id: 'users', label: 'Akun & PIN Pemindai QR' },
@@ -692,9 +692,9 @@ export default function SettingsPage() {
 
         {tab === 'school' && (
           <div className="school-profile-layout">
-            <section className="panel school-profile-media" aria-label="Logo Sekolah">
+            <section className="panel school-profile-media" aria-label="Logo Madrasah">
               <div>
-                <h2 className="panel-title panel-title-tight">Logo Sekolah</h2>
+                <h2 className="panel-title panel-title-tight">Logo Madrasah</h2>
                 <div className="cell-sub">Kop surat PDF</div>
               </div>
               <div className="school-profile-logo">
@@ -739,8 +739,8 @@ export default function SettingsPage() {
                     className="btn btn-danger"
                     onClick={() =>
                       setConfirmState({
-                        title: 'Hapus Logo Sekolah',
-                        message: 'Logo sekolah akan dihapus dari kop surat PDF. Anda dapat mengunggah ulang kapan saja.',
+                        title: 'Hapus Logo Madrasah',
+                        message: 'Logo madrasah akan dihapus dari kop surat PDF. Anda dapat mengunggah ulang kapan saja.',
                         confirmLabel: 'Hapus Logo',
                         danger: true,
                         onConfirm: () => void mutate('DELETE', '/settings/school/logo'),
@@ -754,15 +754,15 @@ export default function SettingsPage() {
               </div>
             </section>
 
-            <form onSubmit={submitProfile} className="panel school-profile-body" aria-label="Identitas Sekolah dan Kop Surat">
+            <form onSubmit={submitProfile} className="panel school-profile-body" aria-label="Identitas Madrasah dan Kop Surat">
               <div>
-                <h2 className="panel-title panel-title-tight">Identitas Sekolah &amp; Kop Laporan</h2>
+                <h2 className="panel-title panel-title-tight">Identitas Madrasah &amp; Kop Laporan</h2>
                 <div className="cell-sub">Ditampilkan pada aplikasi dan kepala surat ekspor PDF</div>
               </div>
 
               <div className="grid-2">
                 <div className="field">
-                  <label htmlFor="sch-name">Nama Sekolah</label>
+                  <label htmlFor="sch-name">Nama Madrasah</label>
                   <input
                     id="sch-name"
                     type="text"
@@ -786,7 +786,7 @@ export default function SettingsPage() {
               </div>
 
               <div className="field">
-                <label htmlFor="sch-addr">Alamat Sekolah</label>
+                <label htmlFor="sch-addr">Alamat Madrasah</label>
                 <input
                   id="sch-addr"
                   type="text"
@@ -798,7 +798,7 @@ export default function SettingsPage() {
 
               <div className="grid-2">
                 <div className="field">
-                  <label htmlFor="sch-kepsek">Nama Kepala Sekolah</label>
+                  <label htmlFor="sch-kepsek">Nama Kepala Madrasah</label>
                   <input
                     id="sch-kepsek"
                     type="text"
@@ -808,7 +808,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="sch-nip">PegID Kepala Sekolah</label>
+                  <label htmlFor="sch-nip">PegID Kepala Madrasah</label>
                   <input
                     id="sch-nip"
                     type="text"
@@ -1736,7 +1736,7 @@ export default function SettingsPage() {
 
                 <div className="field">
                   <span className="rule-ops-label">Hari Aktif</span>
-                  <div className="rule-day-row" role="group" aria-label="Hari aktif sekolah">
+                  <div className="rule-day-row" role="group" aria-label="Hari aktif madrasah">
                     {WEEKDAYS.map((day) => {
                       const checked = operationalForm.data.operational_days.includes(day.id);
                       return (

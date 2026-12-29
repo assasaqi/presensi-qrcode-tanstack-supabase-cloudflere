@@ -29,7 +29,7 @@ export async function generateForDate(env: Env, targetDate: string | null = null
   }
 
   if (!operationalDays(setting).includes(isoDay)) {
-    return { date: dateStr, skipped: true, reason: 'Dilewati karena bukan hari operasional sekolah.', createdCount: 0 };
+    return { date: dateStr, skipped: true, reason: 'Dilewati karena bukan hari operasional madrasah.', createdCount: 0 };
   }
 
   const activeYear = await activeAcademicYearRow(db);
