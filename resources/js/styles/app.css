@@ -28,6 +28,10 @@
   }
 
   body {
+    overflow-x: clip;
+  }
+
+  body {
     font-family: var(--font-sans);
     font-size: 0.875rem;
     font-size-adjust: from-font;
@@ -119,6 +123,7 @@
     display: grid;
     grid-template-columns: 15.5rem minmax(0, 1fr);
     background: var(--bg-sidebar);
+    overflow-x: clip;
   }
 
   .app-shell[data-kiosk-locked='true'] {
@@ -282,61 +287,53 @@
   }
 
   .panel-table-actions.topbar-page-actions {
+    inline-size: auto;
     margin-inline: auto;
     padding-block: 0.35rem 0.1rem;
+  }
+
+  .panel-table-actions.topbar-page-actions > :first-child,
+  .panel-table-actions.topbar-page-actions > :last-child {
+    margin-inline: 0;
   }
 
   :is(.panel-table-actions, .tablist, .schedule-toolbar-actions, .calendar-page-toolbar-actions, .kiosk-topbar-actions, .panel-table-head:has(> .panel-table-filters), .schedule-toolbar) {
     --fade-size: 2rem;
     --fade-dir: right;
-    --fade-start-pos: 0;
-    --fade-end-pos: 100%;
+    --fade-start: 0px;
+    --fade-end: 0px;
+    --fade-start-color: #000;
+    --fade-end-color: #000;
     scroll-padding-inline: var(--fade-size);
+    -webkit-mask-image: linear-gradient(
+      to var(--fade-dir),
+      var(--fade-start-color),
+      #000 var(--fade-start),
+      #000 calc(100% - var(--fade-end)),
+      var(--fade-end-color)
+    );
+    mask-image: linear-gradient(
+      to var(--fade-dir),
+      var(--fade-start-color),
+      #000 var(--fade-start),
+      #000 calc(100% - var(--fade-end)),
+      var(--fade-end-color)
+    );
     transition: --fade-start 160ms ease, --fade-end 160ms ease;
   }
 
   :is(.panel-table-actions, .tablist, .schedule-toolbar-actions, .calendar-page-toolbar-actions, .kiosk-topbar-actions, .panel-table-head:has(> .panel-table-filters), .schedule-toolbar):dir(rtl) {
     --fade-dir: left;
-    --fade-start-pos: 100%;
-    --fade-end-pos: 0;
-  }
-
-  @supports (mask-composite: subtract) {
-    :is(.panel-table-actions, .tablist, .schedule-toolbar-actions, .calendar-page-toolbar-actions, .kiosk-topbar-actions, .panel-table-head:has(> .panel-table-filters), .schedule-toolbar) {
-      mask:
-        linear-gradient(#000, #000) no-clip subtract,
-        linear-gradient(to var(--fade-dir), #000, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat no-clip,
-        linear-gradient(to var(--fade-dir), transparent, #000) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat no-clip;
-    }
   }
 
   :is(.panel-table-actions, .tablist, .schedule-toolbar-actions, .calendar-page-toolbar-actions, .kiosk-topbar-actions, .panel-table-head:has(> .panel-table-filters), .schedule-toolbar)[data-more-start='true'] {
     --fade-start: var(--fade-size);
+    --fade-start-color: transparent;
   }
 
   :is(.panel-table-actions, .tablist, .schedule-toolbar-actions, .calendar-page-toolbar-actions, .kiosk-topbar-actions, .panel-table-head:has(> .panel-table-filters), .schedule-toolbar)[data-more-end='true'] {
     --fade-end: var(--fade-size);
-  }
-
-  @supports (animation-timeline: scroll()) {
-    :is(.panel-table-actions, .tablist, .schedule-toolbar-actions, .calendar-page-toolbar-actions, .kiosk-topbar-actions, .panel-table-head:has(> .panel-table-filters), .schedule-toolbar):is([data-more-start='true'], [data-more-end='true']) {
-      animation: reveal-fade-start linear both, hide-fade-end linear both;
-      animation-timeline: scroll(self inline);
-      animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
-      transition: none;
-    }
-  }
-
-  @keyframes reveal-fade-start {
-    to {
-      --fade-start: var(--fade-size);
-    }
-  }
-
-  @keyframes hide-fade-end {
-    from {
-      --fade-end: var(--fade-size);
-    }
+    --fade-end-color: transparent;
   }
 
   .panel-table-actions.topbar-page-actions::-webkit-scrollbar {
@@ -352,14 +349,28 @@
     scroll-snap-align: start;
   }
 
+  .tablist.panel-table-actions {
+    scrollbar-width: none;
+    padding-block: 0.1rem;
+  }
+
+  .tablist.panel-table-actions::-webkit-scrollbar {
+    display: none;
+  }
+
   .tablist.panel-table-actions.settings-page-tablist {
-    margin-inline: 0;
     margin-block-end: 0;
   }
 
   @media (min-width: 56.0625em) {
+    .tablist.panel-table-actions.settings-page-tablist,
     .panel-table-actions.page-header-actions,
     .panel-table-actions.schedule-page-actions {
+      margin-inline: 0;
+    }
+
+    :is(.settings-page-tablist, .page-header-actions, .schedule-page-actions) > :first-child,
+    :is(.settings-page-tablist, .page-header-actions, .schedule-page-actions) > :last-child {
       margin-inline: 0;
     }
   }
@@ -967,12 +978,14 @@
     flex: 1;
     inline-size: 100%;
     max-inline-size: 80rem;
+    min-inline-size: 0;
     margin-inline: auto;
     padding: 1.75rem 2rem 2.5rem;
     background: var(--bg-canvas);
     border-radius: var(--radius-lg);
     border: 1px solid var(--border);
     box-shadow: 0 1px 2px rgba(18, 36, 10, 0.05);
+    overflow-x: clip;
   }
 
   .main-kiosk {
@@ -1219,6 +1232,10 @@
     max-inline-size: 100%;
   }
 
+  .panel-table-head > div:first-child:has(.panel-table-title) {
+    flex: 1 1 0%;
+  }
+
   .panel-table-summary {
     padding-block-end: 0;
   }
@@ -1280,9 +1297,9 @@
   }
 
   .panel-table-actions {
-    margin-inline: auto;
+    margin-inline: 0;
     align-self: center;
-    inline-size: fit-content;
+    inline-size: 100%;
     max-inline-size: 100%;
     min-inline-size: 0;
     display: flex;
@@ -1298,6 +1315,14 @@
     scrollbar-color: var(--scrollbar-thumb) transparent;
     touch-action: pan-x pan-y;
     padding-block: 0.1rem 0.25rem;
+  }
+
+  .panel-table-actions > :first-child {
+    margin-inline-start: auto;
+  }
+
+  .panel-table-actions > :last-child {
+    margin-inline-end: auto;
   }
 
   .panel-table-actions::-webkit-scrollbar {
@@ -1317,8 +1342,18 @@
   .panel-table-head > .panel-table-actions,
   .schedule-toolbar > .panel-table-actions {
     flex: 0 1 auto;
+    inline-size: auto;
     margin-inline: 0;
     margin-inline-start: auto;
+  }
+
+  .page-header > .panel-table-actions > :first-child,
+  .page-header > .panel-table-actions > :last-child,
+  .panel-table-head > .panel-table-actions > :first-child,
+  .panel-table-head > .panel-table-actions > :last-child,
+  .schedule-toolbar > .panel-table-actions > :first-child,
+  .schedule-toolbar > .panel-table-actions > :last-child {
+    margin-inline: 0;
   }
 
   @media (min-width: 40.0625em) {
@@ -1382,7 +1417,8 @@
       flex: 0 0 auto;
       max-inline-size: none;
       overflow-x: visible;
-      mask: none;
+      -webkit-mask-image: none;
+      mask-image: none;
       padding-block: 0;
     }
   }
@@ -1425,6 +1461,8 @@
 
   .report-page {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
     gap: 1rem;
   }
 
@@ -1873,7 +1911,9 @@
     .grid-3 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+  }
 
+  @media (max-width: 40em) {
     .grid-2 {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -3787,8 +3827,34 @@
     margin-block-start: auto;
   }
 
-  @media (max-width: 60em) {
+  @media (max-width: 56em) {
     .school-profile-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .school-profile-media {
+      align-items: center;
+      text-align: center;
+    }
+
+    .school-profile-media .panel-title {
+      inline-size: 100%;
+    }
+
+    .school-profile-logo {
+      inline-size: min(100%, 10.5rem);
+      margin-inline: auto;
+    }
+
+    .school-profile-media-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-block-start: 0.25rem;
+    }
+
+    .settings-security-grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }
@@ -3798,6 +3864,8 @@
      ========================================================= */
   .settings-ops-stack {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
     gap: 1rem;
   }
 
@@ -3916,6 +3984,8 @@
      Kiosk Scanner Layout (Two Card Containers: Vertical Camera + Table)
      ========================================================= */
   .kiosk-stage {
+    inline-size: 100%;
+    min-inline-size: 0;
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -6157,10 +6227,6 @@
       font-size: 0.76rem;
     }
 
-    .school-profile-media-actions .btn {
-      justify-self: start;
-    }
-
     .tablist {
       scrollbar-width: none;
     }
@@ -6172,8 +6238,8 @@
     /* Baris tombol aksi tabel di mobile rata tengah dan tetap bisa digeser horizontal secara halus */
     .panel-table-actions,
     .page-header > .panel-table-actions {
-      margin-inline: auto;
-      inline-size: fit-content;
+      margin-inline: 0;
+      inline-size: 100%;
       max-inline-size: 100%;
       min-inline-size: 0;
       display: flex;
@@ -6185,20 +6251,19 @@
       overscroll-behavior-x: contain;
       scroll-snap-type: x proximity;
       -webkit-overflow-scrolling: touch;
-      scrollbar-width: thin;
-      scrollbar-color: var(--scrollbar-thumb) transparent;
+      scrollbar-width: none;
       touch-action: pan-x pan-y;
-      padding-block: 0.1rem 0.25rem;
+      padding-block: 0.1rem;
     }
 
     .panel-table-actions::-webkit-scrollbar {
-      block-size: 5px;
+      display: none;
     }
 
     /* Daftar Kartu QR di mobile tersusun menyamping dan dapat digulir ke kanan */
     .qr-card-grid {
-      margin-inline: auto;
-      inline-size: fit-content;
+      margin-inline: 0;
+      inline-size: 100%;
       max-inline-size: 100%;
       flex-wrap: nowrap;
       justify-content: flex-start;
@@ -6212,6 +6277,14 @@
       -webkit-overflow-scrolling: touch;
       scrollbar-width: thin;
       touch-action: pan-x pan-y;
+    }
+
+    .qr-card-grid > :first-child {
+      margin-inline-start: auto;
+    }
+
+    .qr-card-grid > :last-child {
+      margin-inline-end: auto;
     }
 
     .qr-card-item {
@@ -6295,7 +6368,8 @@
   @media (max-width: 40em) {
     .panel-table-head:has(> .panel-table-filters),
     .schedule-toolbar {
-      mask: none;
+      -webkit-mask-image: none;
+      mask-image: none;
     }
 
     .panel-table-filters {
@@ -8209,8 +8283,14 @@
 }
 
 .subject-head-top > .panel-table-actions {
+  inline-size: auto;
   margin-inline: 0;
   margin-inline-start: auto;
+}
+
+.subject-head-top > .panel-table-actions > :first-child,
+.subject-head-top > .panel-table-actions > :last-child {
+  margin-inline: 0;
 }
 
 .subject-toolbar {

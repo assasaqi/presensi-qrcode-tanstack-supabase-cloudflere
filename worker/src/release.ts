@@ -2,15 +2,13 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.9.0',
+  version: '2.10.0',
   releasedAt: '29 Desember 2026',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Penempatan tombol aksi di bawah judul halaman dengan gulir horizontal dan efek pudar tepi di semua ukuran layar (tombol Cetak Kartu QR tetap sejajar filter di ujung kanan)',
-    'Penyesuaian ukuran pil filter selaras tombol navigasi, filter non-pencarian rata kiri, dan kolom pencarian rata kanan di seluruh halaman',
-    'Perapian tab Pengaturan: Mata Pelajaran (deskripsi tabel, Kurikulum di kiri kontrol baris, Cetak & Tambah) serta Keamanan & Lokasi dua kolom dengan form Turnstile dan tombol GPS rapi',
-    'Penyeragaman label tombol Tambah & Simpan di seluruh halaman/dialog, serta garis pembatas berujung melengkung pada judul halaman dan header sidebar',
+    'Perbaikan responsivitas seluruh tab menu Pengaturan di versi tablet dan mobile (tab terpusat & auto-scroll ke tab aktif, ukuran logo sekolah proporsional, kolom tabel pas di tablet, dan grid 2 kolom di tablet)',
+    'Perbaikan fitur gulir horizontal dan efek pudar tepi tombol navigasi di Chrome iPhone (iOS WebKit) agar lebar halaman tidak meluber serta menyembunyikan bar scrollbar di mobile/tablet',
   ],
 } as const;
 
