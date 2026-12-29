@@ -103,22 +103,22 @@ insert into public.subjects (curriculum, name, group_name, major, jjm)
 select v.curriculum, v.name, v.group_name, v.major, v.jjm
 from (
   values
-    ('Kurikulum Merdeka', 'Al-Qur''an Hadis', 'Umum', 'UMUM', 2::smallint),
-    ('Kurikulum Merdeka', 'Akidah Akhlak', 'Umum', 'UMUM', 2::smallint),
-    ('Kurikulum Merdeka', 'Fiqih', 'Umum', 'UMUM', 2::smallint),
-    ('Kurikulum Merdeka', 'Sejarah Kebudayaan Islam (SKI)', 'Umum', 'UMUM', 2::smallint),
-    ('Kurikulum Merdeka', 'Bahasa Arab', 'Umum', 'UMUM', 3::smallint),
-    ('Kurikulum Merdeka', 'Matematika', 'Umum', 'UMUM', 4::smallint),
+    ('Kurikulum Merdeka', 'Al-Qur''an Hadis', 'Agama', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Akidah Akhlak', 'Agama', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Fiqih', 'Agama', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Sejarah Kebudayaan Islam (SKI)', 'Agama', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Bahasa Arab', 'Agama', 'UMUM', 3::smallint),
+    ('Kurikulum Merdeka', 'Pendidikan Pancasila', 'Umum', 'UMUM', 2::smallint),
     ('Kurikulum Merdeka', 'Bahasa Indonesia', 'Umum', 'UMUM', 5::smallint),
-    ('Kurikulum Merdeka', 'Bahasa Inggris', 'Umum', 'UMUM', 3::smallint),
+    ('Kurikulum Merdeka', 'Matematika', 'Umum', 'UMUM', 4::smallint),
     ('Kurikulum Merdeka', 'IPA', 'Umum', 'UMUM', 4::smallint),
     ('Kurikulum Merdeka', 'IPS', 'Umum', 'UMUM', 3::smallint),
-    ('Kurikulum Merdeka', 'Pendidikan Pancasila', 'Umum', 'UMUM', 2::smallint),
+    ('Kurikulum Merdeka', 'Bahasa Inggris', 'Umum', 'UMUM', 3::smallint),
     ('Kurikulum Merdeka', 'PJOK', 'Umum', 'UMUM', 2::smallint),
     ('Kurikulum Merdeka', 'Informatika', 'Umum', 'UMUM', 2::smallint),
     ('Kurikulum Merdeka', 'Seni Budaya', 'Umum', 'UMUM', 2::smallint),
     ('Kurikulum Merdeka', 'Prakarya', 'Umum', 'UMUM', 2::smallint),
-    ('Kurikulum Merdeka', 'Bimbingan dan Konseling (BK)', 'Umum', 'UMUM', 2::smallint)
+    ('Kurikulum Merdeka', 'Bimbingan dan Konseling (BK)', 'Layanan', 'UMUM', 2::smallint)
 ) as v(curriculum, name, group_name, major, jjm)
 where not exists (select 1 from public.subjects where curriculum = v.curriculum);
 

@@ -23,9 +23,9 @@ const CANONICAL_MAPEL = [
   'Bahasa Inggris',
   'Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK)',
   'Informatika',
-  'Koding dan Kecerdasan Artifisial',
   'Seni Budaya',
   'Prakarya',
+  'Koding dan Kecerdasan Artifisial',
   'Muatan Lokal',
   'Bimbingan dan Konseling (BK)',
 ] as const;

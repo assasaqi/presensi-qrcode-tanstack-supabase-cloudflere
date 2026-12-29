@@ -1,3 +1,4 @@
+import { sortSubjectsByRegulation } from '../../../shared/subjectOrder';
 import { activeAcademicYearRow, getSetting, HttpError, requireUser, type Ctx } from '../context';
 import { chunk, selectAll } from '../db';
 import { DAY_LABELS } from '../time';
@@ -240,10 +241,11 @@ export async function generateSchedulesAction(ctx: Ctx): Promise<Response> {
     ).catch(() => [] as Pick<SubjectRow, 'id' | 'curriculum' | 'name' | 'jjm'>[]),
   ]);
 
-  const curriculumSubjects =
+  const curriculumSubjects = sortSubjectsByRegulation(
     curriculum !== ''
       ? allSubjects.filter((s) => s.curriculum === curriculum)
-      : allSubjects;
+      : allSubjects,
+  );
 
   if (curriculum !== '' && curriculumSubjects.length === 0) {
     return flashError(

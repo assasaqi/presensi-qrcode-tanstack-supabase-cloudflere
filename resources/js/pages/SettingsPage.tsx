@@ -19,6 +19,7 @@ import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportH
 import { RowActionMenu } from '../components/RowActionMenu';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
+import { sortSubjectsByRegulation } from '../../../shared/subjectOrder';
 import { getTodayIso } from '../services/date';
 import { requestCurrentPosition } from '../services/geolocation';
 import { compressImageFile } from '../services/imageCompression';
@@ -198,7 +199,7 @@ export default function SettingsPage() {
       }
       return true;
     });
-    return sortRows(matched, subjectSort, (s, key) => {
+    return sortRows(sortSubjectsByRegulation(matched), subjectSort, (s, key) => {
       switch (key) {
         case 'name':
           return s.name;

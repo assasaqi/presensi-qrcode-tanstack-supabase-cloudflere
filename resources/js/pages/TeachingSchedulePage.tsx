@@ -96,7 +96,9 @@ const MAPEL_GROUPS: ReadonlyArray<{ label: string; options: readonly string[] }>
       'Informatika',
       'Seni Budaya',
       'Prakarya',
+      'Koding dan Kecerdasan Artifisial',
       'Muatan Lokal',
+      'Bimbingan dan Konseling (BK)',
     ],
   },
 ];

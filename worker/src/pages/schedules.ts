@@ -1,3 +1,4 @@
+import { sortSubjectsByRegulation } from '../../../shared/subjectOrder';
 import { normalizeClass, parseJamSlots } from '../actions/schedules';
 import { activeAcademicYearRow, type Ctx } from '../context';
 import { selectAll } from '../db';
@@ -91,7 +92,7 @@ export async function renderTeachingSchedules(ctx: Ctx): Promise<Record<string, 
     })),
     classes,
     attendanceRules: ((rulesData ?? []) as AttendanceRuleRow[]).map(serializeRule),
-    subjects: subjects.map(serializeSubject),
+    subjects: sortSubjectsByRegulation(subjects).map(serializeSubject),
   };
 }
 

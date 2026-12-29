@@ -1,3 +1,4 @@
+import { sortSubjectsByRegulation } from '../../../shared/subjectOrder';
 import { activeAcademicYearRow, type Ctx } from '../context';
 import { selectAll } from '../db';
 import {
@@ -108,6 +109,6 @@ export async function renderSettings(ctx: Ctx, tab: SettingsTab): Promise<Record
     holidays: holidaysRes.map(serializeHoliday),
     users: usersRes.map(serializeUser),
     teachers: teachers.map((t) => serializeTeacher(t, false)),
-    subjects: subjectsRes.map(serializeSubject),
+    subjects: sortSubjectsByRegulation(subjectsRes).map(serializeSubject),
   };
 }
