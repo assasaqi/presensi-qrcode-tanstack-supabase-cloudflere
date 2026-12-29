@@ -1,5 +1,4 @@
 import { DownloadSimple } from '@phosphor-icons/react';
-import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { QrCodeImage } from '../components/QrCodeImage';
 import { Head, usePage } from '../lib/navigation';
 import { downloadQrCardImage } from '../services/qrCardCanvas';
@@ -46,34 +45,34 @@ export default function GuruCardPage() {
       <Head title="Kartu QR Saya" />
 
       <div className="report-page guru-card-page">
-        <div className="page-header">
+        <div className="page-header no-print">
           <div>
             <h1 className="page-title">Kartu QR Saya</h1>
             <p className="page-subtitle">
               Unduh kartu QR pribadi Anda dalam format JPG untuk pemindaian presensi.
             </p>
           </div>
+        </div>
 
-          <TopbarPageActions>
-            <button
-              type="button"
-              className="btn btn-tonal btn-sm"
-              onClick={() => handleDownloadJpg('front')}
-              aria-label="Unduh kartu sisi depan format JPG"
-            >
-              <DownloadSimple size={16} aria-hidden="true" />
-              <span>Depan JPG</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => handleDownloadJpg('back')}
-              aria-label="Unduh kartu sisi belakang QR format JPG"
-            >
-              <DownloadSimple size={16} aria-hidden="true" />
-              <span>Belakang JPG</span>
-            </button>
-          </TopbarPageActions>
+        <div className="page-actions panel-table-actions page-header-actions no-print">
+          <button
+            type="button"
+            className="btn btn-tonal btn-sm"
+            onClick={() => handleDownloadJpg('front')}
+            aria-label="Unduh kartu sisi depan format JPG"
+          >
+            <DownloadSimple size={16} aria-hidden="true" />
+            <span>Depan JPG</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => handleDownloadJpg('back')}
+            aria-label="Unduh kartu sisi belakang QR format JPG"
+          >
+            <DownloadSimple size={16} aria-hidden="true" />
+            <span>Belakang JPG</span>
+          </button>
         </div>
 
         <section className="panel-table" aria-label="Kartu QR Saya">

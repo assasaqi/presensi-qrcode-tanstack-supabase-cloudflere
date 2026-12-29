@@ -1,6 +1,5 @@
 import { Printer } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
-import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { MonthPickerInput } from '../components/DatePickerInput';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
@@ -513,45 +512,45 @@ export default function MonthlyReportPage() {
                 : 'Matriks rekapitulasi kehadiran bulanan guru dan siswa per kelas.'}
             </p>
           </div>
+        </div>
 
-          <TopbarPageActions>
-            <button
-              type="button"
-              className="btn btn-tonal btn-sm"
-              disabled={!canPreview}
-              onClick={() => setPrintMode('matrix')}
-              aria-label={`Cetak matriks bulanan ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`}
-              title={
-                canPreview
-                  ? 'Cetak Matriks'
-                  : isTeacher
-                    ? 'Belum ada data guru'
-                    : 'Belum ada data siswa'
-              }
-            >
-              <md-ripple />
-              <Printer size={16} className="icon-indigo" aria-hidden="true" />
-              <span>Cetak Matriks</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={!canPreview}
-              onClick={() => setPrintMode('summary')}
-              aria-label={`Cetak rekap bulanan ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`}
-              title={
-                canPreview
-                  ? 'Cetak'
-                  : isTeacher
-                    ? 'Belum ada data guru'
-                    : 'Belum ada data siswa'
-              }
-            >
-              <md-ripple />
-              <Printer size={16} className="icon-indigo" aria-hidden="true" />
-              <span>Cetak</span>
-            </button>
-          </TopbarPageActions>
+        <div className="page-actions panel-table-actions page-header-actions no-print">
+          <button
+            type="button"
+            className="btn btn-tonal btn-sm"
+            disabled={!canPreview}
+            onClick={() => setPrintMode('matrix')}
+            aria-label={`Cetak matriks bulanan ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`}
+            title={
+              canPreview
+                ? 'Cetak Matriks'
+                : isTeacher
+                  ? 'Belum ada data guru'
+                  : 'Belum ada data siswa'
+            }
+          >
+            <md-ripple />
+            <Printer size={16} className="icon-indigo" aria-hidden="true" />
+            <span>Cetak Matriks</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!canPreview}
+            onClick={() => setPrintMode('summary')}
+            aria-label={`Cetak rekap bulanan ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`}
+            title={
+              canPreview
+                ? 'Cetak'
+                : isTeacher
+                  ? 'Belum ada data guru'
+                  : 'Belum ada data siswa'
+            }
+          >
+            <md-ripple />
+            <Printer size={16} className="icon-indigo" aria-hidden="true" />
+            <span>Cetak</span>
+          </button>
         </div>
 
         <section className="panel-table">
@@ -571,7 +570,7 @@ export default function MonthlyReportPage() {
               </div>
 
               {!isWali && (
-                <div className="field filter-select-class">
+                <div className="field filter-select-target">
                   <label htmlFor="monthly-target" className="visually-hidden">Sasaran</label>
                   <select
                     id="monthly-target"

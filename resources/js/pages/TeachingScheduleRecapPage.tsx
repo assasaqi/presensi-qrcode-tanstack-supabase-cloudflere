@@ -1,6 +1,5 @@
 import { ArrowLeft, Printer } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
-import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { Head, Link, usePage } from '../lib/navigation';
@@ -91,25 +90,25 @@ export default function TeachingScheduleRecapPage() {
               Ringkasan matriks jadwal mengajar seluruh guru dari Senin sampai Sabtu.
             </p>
           </div>
+        </div>
 
-          <TopbarPageActions>
-            {canManageSchedules && (
-              <Link href="/teaching-schedules" className="btn btn-sm">
-                <ArrowLeft size={16} aria-hidden="true" />
-                <span>Jadwal Mengajar</span>
-              </Link>
-            )}
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => window.print()}
-              aria-label="Cetak Rekap Jadwal Mengajar"
-              title="Cetak"
-            >
-              <Printer size={16} className="icon-indigo" aria-hidden="true" />
-              <span>Cetak</span>
-            </button>
-          </TopbarPageActions>
+        <div className="page-actions panel-table-actions page-header-actions no-print">
+          {canManageSchedules && (
+            <Link href="/teaching-schedules" className="btn btn-sm">
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>Jadwal Mengajar</span>
+            </Link>
+          )}
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => window.print()}
+            aria-label="Cetak Rekap Jadwal Mengajar"
+            title="Cetak"
+          >
+            <Printer size={16} className="icon-indigo" aria-hidden="true" />
+            <span>Cetak</span>
+          </button>
         </div>
 
         <section className="panel-table">

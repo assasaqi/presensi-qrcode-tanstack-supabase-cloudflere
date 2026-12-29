@@ -2,7 +2,6 @@ import {
   CaretLeft,
   CaretRight,
   CheckCircle,
-  Copy,
   ImageSquare,
   MapPin,
   PencilSimple,
@@ -15,7 +14,6 @@ import {
   User as UserIcon,
 } from '@phosphor-icons/react';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { DatePickerInput } from '../components/DatePickerInput';
 import { NativeDialog } from '../components/NativeDialog';
 import { PhotoUploadField } from '../components/PhotoUploadField';
@@ -131,7 +129,6 @@ export default function SettingsPage() {
   const [subjectSearch, setSubjectSearch] = useState('');
   const [subjectPageSize, setSubjectPageSize] = useState<number>(10);
   const [subjectPage, setSubjectPage] = useState<number>(1);
-  const [subjectCopied, setSubjectCopied] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoClientError, setLogoClientError] = useState<string | null>(null);
@@ -144,6 +141,25 @@ export default function SettingsPage() {
   const [userSort, setUserSort] = useState<SortState<'name' | 'username' | 'role' | 'pin' | 'status'>>(null);
   const [subjectSort, setSubjectSort] = useState<SortState<'name' | 'groupName' | 'major' | 'jjm'>>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const tablistRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = tablistRef.current;
+    if (!el) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const activeTab = el.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!activeTab) return;
+      const elRect = el.getBoundingClientRect();
+      if (elRect.width <= 0) return;
+      const itemRect = activeTab.getBoundingClientRect();
+      if (itemRect.left < elRect.left + 8 || itemRect.right > elRect.right - 8) {
+        const targetLeft =
+          el.scrollLeft + (itemRect.left + itemRect.width / 2) - (elRect.left + elRect.width / 2);
+        el.scrollTo({ left: Math.max(0, targetLeft), behavior: 'auto' });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [tab]);
 
   const subjectForm = useForm({
     curriculum: 'Kurikulum Merdeka',
@@ -234,20 +250,6 @@ export default function SettingsPage() {
         preserveScroll: true,
         onSuccess: () => setSubjectModalOpen(false),
       });
-    }
-  };
-
-  const handleCopySubjects = async () => {
-    const header = ['No', 'Mata Pelajaran', 'Kelompok', 'Jurusan', 'JJM'].join('\t');
-    const lines = filteredSubjects.map((s, idx) =>
-      [idx + 1, s.name, s.groupName, s.major, s.jjm].join('\t'),
-    );
-    try {
-      await navigator.clipboard.writeText([header, ...lines].join('\n'));
-      setSubjectCopied(true);
-      window.setTimeout(() => setSubjectCopied(false), 1800);
-    } catch {
-      // Clipboard API tidak tersedia di konteks non-aman
     }
   };
 
@@ -668,7 +670,12 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <TopbarPageActions role="tablist" ariaLabel="Kategori Pengaturan">
+        <div
+          ref={tablistRef}
+          className="tablist panel-table-actions settings-page-tablist no-print"
+          role="tablist"
+          aria-label="Kategori Pengaturan"
+        >
           {SETTINGS_TABS.map((item) => (
             <button
               key={item.id}
@@ -681,7 +688,7 @@ export default function SettingsPage() {
               {item.label}
             </button>
           ))}
-        </TopbarPageActions>
+        </div>
 
         {tab === 'school' && (
           <div className="school-profile-layout">
@@ -815,7 +822,7 @@ export default function SettingsPage() {
               <div className="form-actions">
                 <button type="submit" className="btn btn-primary" disabled={profileForm.processing}>
                   <md-ripple />
-                  <span>{profileForm.processing ? 'Menyimpan...' : 'Simpan Profil Sekolah'}</span>
+                  <span>{profileForm.processing ? 'Menyimpan...' : 'Simpan'}</span>
                 </button>
               </div>
             </form>
@@ -830,10 +837,10 @@ export default function SettingsPage() {
                   <h2 className="panel-table-title">Daftar Tahun Ajaran</h2>
                   <div className="panel-table-meta">Menentukan rombongan belajar aktif dan cakupan Wali Kelas</div>
                 </div>
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => setYearModalOpen(true)}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setYearModalOpen(true)} aria-label="Tambah Tahun Ajaran" title="Tambah Tahun Ajaran">
                   <md-ripple />
                   <Plus size={16} aria-hidden="true" />
-                  <span>Tambah Tahun Ajaran</span>
+                  <span>Tambah</span>
                 </button>
               </div>
               <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabel tahun ajaran">
@@ -899,10 +906,10 @@ export default function SettingsPage() {
                   <h2 className="panel-table-title">Aturan Jam Masuk &amp; Pulang</h2>
                   <div className="panel-table-meta">Aturan harian atau khusus hari tertentu (misalnya Jumat)</div>
                 </div>
-                <button type="button" className="btn btn-primary btn-sm" onClick={openRuleCreate}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={openRuleCreate} aria-label="Tambah Aturan Jam" title="Tambah Aturan Jam">
                   <md-ripple />
                   <Plus size={16} aria-hidden="true" />
-                  <span>Tambah Aturan</span>
+                  <span>Tambah</span>
                 </button>
               </div>
               <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabel aturan jam presensi">
@@ -983,10 +990,10 @@ export default function SettingsPage() {
                 <h2 className="panel-table-title">Akun Pengguna &amp; PIN Pemindai QR</h2>
                 <div className="panel-table-meta">Kelola akun Super Admin, Petugas Piket, Kepala Madrasah, dan PIN keluar Pemindai QR</div>
               </div>
-              <button type="button" className="btn btn-primary btn-sm" onClick={openUserCreate}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={openUserCreate} aria-label="Tambah Akun Pengguna" title="Tambah Akun Pengguna">
                 <md-ripple />
                 <Plus size={16} aria-hidden="true" />
-                <span>Tambah Akun</span>
+                <span>Tambah</span>
               </button>
             </div>
             <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabel akun pengguna">
@@ -1111,7 +1118,7 @@ export default function SettingsPage() {
         )}
 
         {tab === 'security' && (
-          <div className="settings-ops-stack">
+          <div className="grid-2 settings-security-grid">
             <form onSubmit={submitLocation} className="panel" aria-label="Lokasi Presensi Petugas Piket">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
                 <MapPin size={20} className="icon-teal" aria-hidden="true" />
@@ -1162,7 +1169,7 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="grid-2">
+                <div className="grid-2 settings-location-radius-row">
                   <div className="field">
                     <label htmlFor="loc-radius">Radius Toleransi (meter)</label>
                     <input
@@ -1178,10 +1185,10 @@ export default function SettingsPage() {
                       <span className="error-msg">{locationForm.errors.location_radius_meters}</span>
                     )}
                   </div>
-                  <div className="field" style={{ alignSelf: 'end' }}>
+                  <div className="field settings-gps-field">
                     <button
                       type="button"
-                      className="btn btn-tonal"
+                      className="btn btn-tonal settings-gps-btn"
                       disabled={gpsLoading}
                       onClick={() => void handleCaptureGps()}
                     >
@@ -1195,7 +1202,7 @@ export default function SettingsPage() {
 
                 <div className="form-actions">
                   <button type="submit" className="btn btn-primary" disabled={locationForm.processing}>
-                    <span>{locationForm.processing ? 'Menyimpan...' : 'Simpan Pengaturan Lokasi'}</span>
+                    <span>{locationForm.processing ? 'Menyimpan...' : 'Simpan'}</span>
                   </button>
                 </div>
               </div>
@@ -1220,43 +1227,43 @@ export default function SettingsPage() {
                   <span>Aktifkan Cloudflare Turnstile saat login</span>
                 </label>
 
-                <div className="grid-2">
-                  <div className="field">
-                    <label htmlFor="rc-site">Site Key Turnstile</label>
-                    <input
-                      id="rc-site"
-                      type="text"
-                      className="control-input mono"
-                      placeholder="0x4AAAAAAA..."
-                      value={recaptchaForm.data.recaptcha_site_key}
-                      onChange={(e) => recaptchaForm.setData('recaptcha_site_key', e.target.value)}
-                    />
-                    {recaptchaForm.errors.recaptcha_site_key && (
-                      <span className="error-msg">{recaptchaForm.errors.recaptcha_site_key}</span>
-                    )}
-                  </div>
-                  <div className="field">
-                    <label htmlFor="rc-secret">
-                      Secret Key Turnstile {schoolSetting?.hasRecaptchaSecret ? '(tersimpan; isi untuk mengganti)' : ''}
-                    </label>
-                    <input
-                      id="rc-secret"
-                      type="password"
-                      className="control-input mono"
-                      placeholder={schoolSetting?.hasRecaptchaSecret ? '••••••••••••' : 'Masukkan Secret Key Turnstile'}
-                      value={recaptchaForm.data.recaptcha_secret_key}
-                      onChange={(e) => recaptchaForm.setData('recaptcha_secret_key', e.target.value)}
-                      autoComplete="off"
-                    />
-                    {recaptchaForm.errors.recaptcha_secret_key && (
-                      <span className="error-msg">{recaptchaForm.errors.recaptcha_secret_key}</span>
-                    )}
-                  </div>
+                <div className="field">
+                  <label htmlFor="rc-site">Site Key Turnstile</label>
+                  <input
+                    id="rc-site"
+                    type="text"
+                    className="control-input mono"
+                    placeholder="0x4AAAAAAA..."
+                    value={recaptchaForm.data.recaptcha_site_key}
+                    onChange={(e) => recaptchaForm.setData('recaptcha_site_key', e.target.value)}
+                  />
+                  {recaptchaForm.errors.recaptcha_site_key && (
+                    <span className="error-msg">{recaptchaForm.errors.recaptcha_site_key}</span>
+                  )}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="rc-secret">Secret Key Turnstile</label>
+                  <input
+                    id="rc-secret"
+                    type="password"
+                    className="control-input mono"
+                    placeholder={schoolSetting?.hasRecaptchaSecret ? 'Tersimpan — isi untuk mengganti' : 'Masukkan Secret Key Turnstile'}
+                    value={recaptchaForm.data.recaptcha_secret_key}
+                    onChange={(e) => recaptchaForm.setData('recaptcha_secret_key', e.target.value)}
+                    autoComplete="off"
+                  />
+                  {schoolSetting?.hasRecaptchaSecret && (
+                    <span className="cell-sub">Secret key sudah tersimpan; biarkan kosong jika tidak diganti.</span>
+                  )}
+                  {recaptchaForm.errors.recaptcha_secret_key && (
+                    <span className="error-msg">{recaptchaForm.errors.recaptcha_secret_key}</span>
+                  )}
                 </div>
 
                 <div className="form-actions">
                   <button type="submit" className="btn btn-primary" disabled={recaptchaForm.processing}>
-                    <span>{recaptchaForm.processing ? 'Menyimpan...' : 'Simpan Pengaturan Turnstile'}</span>
+                    <span>{recaptchaForm.processing ? 'Menyimpan...' : 'Simpan'}</span>
                   </button>
                 </div>
               </div>
@@ -1271,46 +1278,11 @@ export default function SettingsPage() {
                 <div className="subject-head-top">
                   <div>
                     <h2 className="panel-table-title">Mata Pelajaran</h2>
+                    <div className="panel-table-meta">
+                      Kelola daftar mata pelajaran dan kelompoknya per kurikulum
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={openSubjectCreate}
-                  >
-                    <Plus size={16} aria-hidden="true" />
-                    <span>Tambah</span>
-                  </button>
-                </div>
-
-                <div className="subject-curriculum-row">
-                  <div className="field subject-curriculum-field">
-                    <label htmlFor="subject-curriculum">Kurikulum</label>
-                    <select
-                      id="subject-curriculum"
-                      className="control-input"
-                      value={subjectCurriculum}
-                      onChange={(e) => setSubjectCurriculum(e.target.value)}
-                    >
-                      {curriculumFilterOptions.map((cur) => (
-                        <option key={cur} value={cur}>
-                          {cur}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="subject-toolbar">
-                  <div className="subject-toolbar-left">
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => void handleCopySubjects()}
-                      disabled={filteredSubjects.length === 0}
-                    >
-                      <Copy size={16} aria-hidden="true" />
-                      <span>{subjectCopied ? 'Tersalin' : 'Copy'}</span>
-                    </button>
+                  <div className="page-actions panel-table-actions no-print">
                     <button
                       type="button"
                       className="btn btn-sm"
@@ -1320,6 +1292,36 @@ export default function SettingsPage() {
                       <Printer size={16} className="icon-indigo" aria-hidden="true" />
                       <span>Cetak</span>
                     </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={openSubjectCreate}
+                    >
+                      <Plus size={16} aria-hidden="true" />
+                      <span>Tambah</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="subject-toolbar">
+                  <div className="subject-toolbar-left">
+                    <div className="field subject-curriculum-field">
+                      <label htmlFor="subject-curriculum" className="visually-hidden">
+                        Kurikulum
+                      </label>
+                      <select
+                        id="subject-curriculum"
+                        className="control-input"
+                        value={subjectCurriculum}
+                        onChange={(e) => setSubjectCurriculum(e.target.value)}
+                      >
+                        {curriculumFilterOptions.map((cur) => (
+                          <option key={cur} value={cur}>
+                            {cur}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <div className="subject-per-page">
                       <label htmlFor="subject-page-size" className="visually-hidden">
                         Jumlah baris per halaman
@@ -1614,7 +1616,7 @@ export default function SettingsPage() {
           <div className="dialog-footer dialog-footer-inline">
             <button type="button" className="btn" onClick={() => setUserModalOpen(false)}>Batal</button>
             <button type="submit" className="btn btn-primary" disabled={userForm.processing}>
-              <span>{userForm.processing ? 'Menyimpan...' : 'Simpan Akun'}</span>
+              <span>{userForm.processing ? 'Menyimpan...' : 'Simpan'}</span>
             </button>
           </div>
         </form>
@@ -1795,7 +1797,7 @@ export default function SettingsPage() {
               <span>
                 {ruleForm.processing || (editingRule === null && operationalForm.processing)
                   ? 'Menyimpan...'
-                  : 'Simpan Aturan'}
+                  : 'Simpan'}
               </span>
             </button>
           </div>

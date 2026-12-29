@@ -1,6 +1,5 @@
 import { ClockCounterClockwise, PencilSimple, Plus, Printer, Trash } from '@phosphor-icons/react';
 import { FormEvent, useMemo, useState } from 'react';
-import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { CarryOverModal } from '../components/CarryOverModal';
 import { NativeDialog } from '../components/NativeDialog';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
@@ -323,55 +322,55 @@ export default function PicketSchedulePage() {
                 : 'Daftar jadwal piket harian guru dan pembagian tugasnya.'}
             </p>
           </div>
-
-          <TopbarPageActions>
-            <button type="button" className="btn btn-tonal btn-sm" onClick={() => window.print()}>
-              <Printer size={16} className="icon-indigo" aria-hidden="true" />
-              <span>Cetak</span>
-            </button>
-            {canManage && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-tonal btn-sm"
-                  onClick={() => setCarryOverOpen(true)}
-                >
-                  <ClockCounterClockwise size={16} className="icon-indigo" aria-hidden="true" />
-                  <span>Tarik Data</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => openCreate(firstEmptyDay)}
-                  disabled={teachers.length === 0}
-                >
-                  <Plus size={16} aria-hidden="true" />
-                  <span>Tambah</span>
-                </button>
-              </>
-            )}
-          </TopbarPageActions>
         </div>
 
-        <div className="schedule-toolbar no-print">
-          <search className="field schedule-search">
-            <label htmlFor="picket-search" className="visually-hidden">
-              Cari guru piket
-            </label>
-            <input
-              id="picket-search"
-              type="search"
-              className="control-input"
-              placeholder="Cari guru piket..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </search>
+        <div className="page-actions panel-table-actions page-header-actions no-print">
+          <button type="button" className="btn btn-tonal btn-sm" onClick={() => window.print()}>
+            <Printer size={16} className="icon-indigo" aria-hidden="true" />
+            <span>Cetak</span>
+          </button>
+          {canManage && (
+            <>
+              <button
+                type="button"
+                className="btn btn-tonal btn-sm"
+                onClick={() => setCarryOverOpen(true)}
+              >
+                <ClockCounterClockwise size={16} className="icon-indigo" aria-hidden="true" />
+                <span>Tarik Data</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => openCreate(firstEmptyDay)}
+                disabled={teachers.length === 0}
+              >
+                <Plus size={16} aria-hidden="true" />
+                <span>Tambah</span>
+              </button>
+            </>
+          )}
         </div>
 
         <section className="panel-table picket-panel" aria-label="Jadwal piket guru mingguan">
           <div className="panel-table-head">
             <h2 className="panel-table-title">Jadwal Piket Mingguan</h2>
+
+            <div className="panel-table-filters no-print" role="region" aria-label="Filter Jadwal Piket">
+              <search className="field filter-search">
+                <label htmlFor="picket-search" className="visually-hidden">
+                  Cari guru piket
+                </label>
+                <input
+                  id="picket-search"
+                  type="search"
+                  className="control-input"
+                  placeholder="Cari guru piket..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </search>
+            </div>
           </div>
 
           <div

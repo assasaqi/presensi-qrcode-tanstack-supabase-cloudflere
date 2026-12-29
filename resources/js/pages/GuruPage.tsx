@@ -6,7 +6,6 @@ import {
   UserCheck,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { TopbarPageActions } from '../components/AuthenticatedLayout';
 import { MonthPickerInput } from '../components/DatePickerInput';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
@@ -188,7 +187,7 @@ export default function GuruPage() {
   );
 
   const actionsNode = (
-    <TopbarPageActions>
+    <div className="page-actions panel-table-actions page-header-actions no-print">
       <button
         type="button"
         className="btn btn-sm"
@@ -200,7 +199,7 @@ export default function GuruPage() {
         <Printer size={16} className="icon-indigo" aria-hidden="true" />
         <span>Cetak</span>
       </button>
-    </TopbarPageActions>
+    </div>
   );
 
   const printTitle =
@@ -242,22 +241,9 @@ export default function GuruPage() {
                 : 'Pantau status kehadiran hari ini dan rekap bulanan Anda.'}
             </p>
           </div>
-
-          {tab === 'daily' && actionsNode}
-
-          {tab === 'schedule' && (
-            <TopbarPageActions>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => window.print()}
-              >
-                <Printer size={16} className="icon-indigo" aria-hidden="true" />
-                <span>Cetak</span>
-              </button>
-            </TopbarPageActions>
-          )}
         </div>
+
+        {actionsNode}
 
         {tab !== 'schedule' && (
         <div className="grid-4 no-print">

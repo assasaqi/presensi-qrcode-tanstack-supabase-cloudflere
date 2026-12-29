@@ -2,15 +2,15 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.8.0',
-  releasedAt: '28 Desember 2026',
+  version: '2.9.0',
+  releasedAt: '29 Desember 2026',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Menu Pengaturan → Mata Pelajaran (/settings/subjects) lengkap dengan data Kurikulum Merdeka & Kurikulum Berbasis Cinta (KBC) sesuai JJM Kemenag',
-    'Pembuatan jadwal mengajar otomatis terintegrasi kurikulum & bobot JJM, plus fitur Kosongkan Jadwal dan rekap jadwal mengajar 2 kolom',
-    'Penyeragaman seluruh dokumen cetak/PDF (tombol Cetak & Cetak Matriks, font Arial, teks hitam, garis tabel tegas, dan margin A4 standar)',
-    'Perapian pembungkus teks 2 baris pada tabel di seluruh halaman dan penyelarasan judul halaman dengan menu navigasi',
+    'Penempatan tombol aksi di bawah judul halaman dengan gulir horizontal dan efek pudar tepi di semua ukuran layar (tombol Cetak Kartu QR tetap sejajar filter di ujung kanan)',
+    'Penyesuaian ukuran pil filter selaras tombol navigasi, filter non-pencarian rata kiri, dan kolom pencarian rata kanan di seluruh halaman',
+    'Perapian tab Pengaturan: Mata Pelajaran (deskripsi tabel, Kurikulum di kiri kontrol baris, Cetak & Tambah) serta Keamanan & Lokasi dua kolom dengan form Turnstile dan tombol GPS rapi',
+    'Penyeragaman label tombol Tambah & Simpan di seluruh halaman/dialog, serta garis pembatas berujung melengkung pada judul halaman dan header sidebar',
   ],
 } as const;
 
