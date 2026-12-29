@@ -1,6 +1,4 @@
 import {
-  CaretLeft,
-  CaretRight,
   CheckCircle,
   ImageSquare,
   MapPin,
@@ -128,7 +126,6 @@ export default function SettingsPage() {
   const [subjectCurriculum, setSubjectCurriculum] = useState<string>('Kurikulum Merdeka');
   const [subjectSearch, setSubjectSearch] = useState('');
   const [subjectPageSize, setSubjectPageSize] = useState<number>(10);
-  const [subjectPage, setSubjectPage] = useState<number>(1);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoClientError, setLogoClientError] = useState<string | null>(null);
@@ -214,13 +211,6 @@ export default function SettingsPage() {
       }
     });
   }, [subjects, subjectCurriculum, subjectSearch, subjectSort]);
-
-  const subjectTotalPages = Math.max(1, Math.ceil(filteredSubjects.length / subjectPageSize));
-  const safeSubjectPage = Math.min(subjectPage, subjectTotalPages);
-
-  useEffect(() => {
-    setSubjectPage(1);
-  }, [subjectCurriculum, subjectSearch, subjectPageSize]);
 
   const openSubjectCreate = () => {
     setEditingSubject(null);
@@ -1417,8 +1407,7 @@ export default function SettingsPage() {
                       </tr>
                     ) : (
                       filteredSubjects.map((subject, idx) => {
-                        const pageStart = (safeSubjectPage - 1) * subjectPageSize;
-                        const isOutsidePage = idx < pageStart || idx >= pageStart + subjectPageSize;
+                        const isOutsidePage = idx >= subjectPageSize;
                         return (
                           <tr key={subject.id} className={isOutsidePage ? 'print-only-row' : undefined}>
                             <td className="num" style={{ textAlign: 'center' }}>
@@ -1479,33 +1468,11 @@ export default function SettingsPage() {
                 <span>
                   {filteredSubjects.length === 0
                     ? '0 mata pelajaran'
-                    : `Menampilkan ${(safeSubjectPage - 1) * subjectPageSize + 1}–${Math.min(
-                        safeSubjectPage * subjectPageSize,
+                    : `Menampilkan 1–${Math.min(
+                        subjectPageSize,
                         filteredSubjects.length,
                       )} dari ${filteredSubjects.length} mata pelajaran`}
                 </span>
-                <div className="subject-pagination no-print" role="navigation" aria-label="Navigasi halaman mata pelajaran">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-icon-only"
-                    disabled={safeSubjectPage <= 1}
-                    onClick={() => setSubjectPage((p) => Math.max(1, p - 1))}
-                    aria-label="Halaman sebelumnya"
-                    title="Halaman sebelumnya"
-                  >
-                    <CaretLeft size={16} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-icon-only"
-                    disabled={safeSubjectPage >= subjectTotalPages}
-                    onClick={() => setSubjectPage((p) => Math.min(subjectTotalPages, p + 1))}
-                    aria-label="Halaman berikutnya"
-                    title="Halaman berikutnya"
-                  >
-                    <CaretRight size={16} aria-hidden="true" />
-                  </button>
-                </div>
               </div>
             </section>
             <PrintReportFooter schoolSetting={schoolSetting} signedDateIso={getTodayIso()} />

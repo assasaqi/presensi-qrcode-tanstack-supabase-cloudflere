@@ -596,6 +596,17 @@ export default function CalendarPage() {
                 </button>
               </div>
 
+              {canManage && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm calendar-page-add-btn"
+                  onClick={openAgendaCreate}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  <span>Tambah</span>
+                </button>
+              )}
+
               <div
                 ref={popoverRef}
                 id={popoverId}
@@ -653,12 +664,6 @@ export default function CalendarPage() {
                       {yearHolidays.length} hari libur &middot; {yearEvents.length} agenda kalender pendidikan tahun {viewYear}
                     </div>
                   </div>
-                  {canManage && (
-                    <button type="button" className="btn btn-primary btn-sm" onClick={openAgendaCreate}>
-                      <Plus size={16} aria-hidden="true" />
-                      <span>Tambah</span>
-                    </button>
-                  )}
                 </div>
 
                 <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabel agenda dan hari libur">
