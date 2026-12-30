@@ -30,6 +30,7 @@ export interface SchoolSettingRow {
   recaptcha_enabled?: boolean;
   recaptcha_site_key?: string | null;
   recaptcha_secret_key?: string | null;
+  active_curriculum?: string | null;
   created_at: string;
   updated_at: string;
 }

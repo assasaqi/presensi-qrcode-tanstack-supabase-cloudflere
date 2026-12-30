@@ -471,6 +471,7 @@ app.get('/cards', (c) => handlePage(c));
 app.get('/students', (c) => handlePage(c));
 app.get('/teachers', (c) => handlePage(c));
 app.get('/classes', (c) => handlePage(c));
+app.get('/subjects', (c) => handlePage(c));
 app.get('/calendar', (c) => handlePage(c));
 app.get('/holidays', (c) => handlePage(c));
 app.get('/picket-schedules', (c) => handlePage(c));

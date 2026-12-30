@@ -8,6 +8,7 @@ import { SortableTh, nextSort, sortRows, type SortState } from '../components/So
 import { TimePickerInput } from '../components/TimePickerInput';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { getTodayIso } from '../services/date';
+import { teacherToneStyle } from '../services/scheduleColor';
 import {
   getOperationalDays,
   pickOperationalRule,
@@ -464,14 +465,18 @@ export default function PicketSchedulePage() {
                         </td>
                         <td className="col-nama-guru">
                           <div className="picket-teachers-list">
-                            {group.rows.map((row, rIdx) => (
-                              <div key={row.id} className="picket-teacher-cell">
+                            {group.rows.map((row) => (
+                              <div
+                                key={row.id}
+                                className="picket-teacher-cell"
+                                style={teacherToneStyle(row.teacherId)}
+                              >
                                 <span
                                   className="col-equal-text"
                                   style={{ fontWeight: 600 }}
                                   title={row.teacherName}
                                 >
-                                  {group.rows.length > 1 ? `${rIdx + 1}. ${row.teacherName}` : row.teacherName}
+                                  {row.teacherName}
                                 </span>
                                 {row.teacherActive === false && (
                                   <span className="status-tag" data-tone="neutral">

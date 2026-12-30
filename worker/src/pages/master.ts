@@ -90,6 +90,17 @@ export async function renderMaster(ctx: Ctx, tab: MasterTab): Promise<Record<str
   };
 }
 
+export async function renderSubjects(ctx: Ctx): Promise<Record<string, unknown>> {
+  const [base, subjectsRes] = await Promise.all([
+    baseProps(ctx),
+    selectAll<SubjectRow>(() => ctx.db.from('subjects').select('*').order('id') as never).catch(() => [] as SubjectRow[]),
+  ]);
+  return {
+    ...base,
+    subjects: sortSubjectsByRegulation(subjectsRes).map(serializeSubject),
+  };
+}
+
 export async function renderSettings(ctx: Ctx, tab: SettingsTab): Promise<Record<string, unknown>> {
   const [academicYears, rulesRes, holidaysRes, usersRes, teachers, subjectsRes] = await Promise.all([
     loadAcademicYears(ctx),

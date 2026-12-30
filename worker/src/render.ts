@@ -3,7 +3,7 @@ import { renderCalendar } from './pages/calendar';
 import { renderDashboard } from './pages/dashboard';
 import { renderGuru, renderGuruCard } from './pages/guru';
 import { renderKiosk } from './pages/kiosk';
-import { renderMaster, renderSettings, type MasterTab, type SettingsTab } from './pages/master';
+import { renderMaster, renderSettings, renderSubjects, type MasterTab, type SettingsTab } from './pages/master';
 import { renderPicketSchedules } from './pages/picket';
 import { renderMonthly, renderReport } from './pages/reports';
 import { renderTeachingScheduleRecap, renderTeachingSchedules } from './pages/schedules';
@@ -112,6 +112,10 @@ export async function resolvePageForPath(
       if (!isAdmin) deny();
       const tab = path.slice(1) as MasterTab;
       return { component: 'MasterDataPage', props: await renderMaster(rctx, tab), url };
+    }
+    case '/subjects': {
+      if (!isAdmin) deny();
+      return { component: 'SubjectsPage', props: await renderSubjects(rctx), url };
     }
     case '/calendar': {
       if (!isAdmin && !isKepmad && !isGuru && !isWali && !isWaka) deny();

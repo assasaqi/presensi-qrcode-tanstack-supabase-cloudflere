@@ -2,13 +2,15 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.11.0',
-  releasedAt: '29 Desember 2026',
+  version: '2.12.0',
+  releasedAt: '30 Desember 2026',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Perbaikan urutan tata letak toolbar Mata Pelajaran di browser mobile agar judul, tombol aksi, filter kurikulum, dan pencarian tersusun rapi ke bawah',
-    'Penyeragaman istilah "sekolah" dan "Kepala Sekolah" menjadi "madrasah" dan "Kepala Madrasah" di seluruh halaman, ekspor laporan, dan pesan sistem',
+    'Penambahan menu Data Mapel (/subjects) di bawah Data Master serta fitur Kurikulum Aktif yang otomatis menyaring mata pelajaran pada Jadwal Mengajar dan Buat Otomatis',
+    'Perapian Rekap Jadwal Mengajar (singkatan mapel/jabatan, kartu kelas ringkas, warna unik per guru) dengan cetak PDF matriks 1 lembar A4 Landscape (Nama Guru — Mapel · Kelas)',
+    'Penyeragaman kartu berwarna per guru pada Jadwal Mengajar dan Jadwal Piket (tanpa penomoran) serta dropdown Kelompok/Jurusan pada form Data Mapel',
+    'Penambahan dropdown jumlah baris per halaman (10, 25, 50, 100 dengan default 25) pada seluruh tabel data',
   ],
 } as const;
 

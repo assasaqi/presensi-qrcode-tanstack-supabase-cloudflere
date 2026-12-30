@@ -140,9 +140,24 @@ export interface RecapTeacherEntry {
   subjectCount: number;
 }
 
+export interface RecapMatrixScheduleEntry {
+  id: number;
+  teacherId: number;
+  teacherName: string;
+  teacherNip: string | null;
+  teacherPosition: string;
+  teacherActive: boolean;
+  dayOfWeek: number;
+  mapel: string;
+  kelas: string;
+  jamKe: string;
+  slots: number[];
+}
+
 export async function buildTeachingScheduleRecapData(ctx: Ctx): Promise<{
   activeYear: Awaited<ReturnType<typeof activeAcademicYearRow>>;
   recap: RecapTeacherEntry[];
+  matrixSchedules: RecapMatrixScheduleEntry[];
 }> {
   const activeYear = await activeAcademicYearRow(ctx.db);
   let classQuery = ctx.db.from('classes').select('name').order('name');
@@ -171,11 +186,37 @@ export async function buildTeachingScheduleRecapData(ctx: Ctx): Promise<{
   }
 
   const byTeacher = new Map<number, TeachingScheduleRow[]>();
+  const teacherById = new Map<number, Pick<TeacherRow, 'id' | 'name' | 'nip' | 'position' | 'is_active'>>();
+  for (const teacher of teachers) {
+    teacherById.set(Number(teacher.id), teacher);
+  }
+  const matrixSchedules: RecapMatrixScheduleEntry[] = [];
   for (const row of schedules) {
     const tid = Number(row.teacher_id);
     const list = byTeacher.get(tid) ?? [];
     list.push(row);
     byTeacher.set(tid, list);
+
+    const teacher = teacherById.get(tid);
+    const rawClass = String(row.kelas ?? '').trim();
+    const classKey = normalizeClass(rawClass);
+    const kelas = rawClass !== '' ? (canonicalClassNames.get(classKey) ?? rawClass) : '-';
+    const slots = parseJamSlots(row.jam_ke);
+    if (slots.length > 0 && DAY_LABELS[Number(row.day_of_week)]) {
+      matrixSchedules.push({
+        id: Number(row.id),
+        teacherId: tid,
+        teacherName: teacher?.name ?? '-',
+        teacherNip: teacher?.nip ?? null,
+        teacherPosition: teacher ? teacherPositionLabel(teacher) : 'Guru',
+        teacherActive: teacher ? Boolean(teacher.is_active) : false,
+        dayOfWeek: Number(row.day_of_week),
+        mapel: String(row.mapel ?? '').trim() || '-',
+        kelas,
+        jamKe: row.jam_ke ?? '',
+        slots,
+      });
+    }
   }
 
   const recap: RecapTeacherEntry[] = teachers.map((teacher) => {
@@ -268,14 +309,19 @@ export async function buildTeachingScheduleRecapData(ctx: Ctx): Promise<{
     };
   });
 
-  return { activeYear, recap };
+  return { activeYear, recap, matrixSchedules };
 }
 
 export async function renderTeachingScheduleRecap(ctx: Ctx): Promise<Record<string, unknown>> {
-  const { recap } = await buildTeachingScheduleRecapData(ctx);
-  const base = await baseProps(ctx);
+  const [{ recap, matrixSchedules }, base, rulesRes] = await Promise.all([
+    buildTeachingScheduleRecapData(ctx),
+    baseProps(ctx),
+    ctx.db.from('attendance_rules').select('*').order('target_type').order('day_of_week').order('id'),
+  ]);
   return {
     ...base,
     recap,
+    matrixSchedules,
+    attendanceRules: ((rulesRes.data ?? []) as AttendanceRuleRow[]).map(serializeRule),
   };
 }

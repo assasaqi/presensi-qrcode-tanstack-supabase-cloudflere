@@ -7,6 +7,7 @@ import {
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MonthPickerInput } from '../components/DatePickerInput';
+import { DEFAULT_PAGE_SIZE, PageSizeSelect } from '../components/PageSizeSelect';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { StatusTag } from '../components/StatusTag';
@@ -109,6 +110,7 @@ export default function GuruPage() {
 
   const [tab, setTab] = useState<GuruTab>(activeReportTab || 'daily');
   const [selectedMonth, setSelectedMonth] = useState(filters?.month ?? today.slice(0, 7));
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [dailySort, setDailySort] = useState<SortState<'date' | 'checkIn' | 'checkOut' | 'status' | 'notes'>>(null);
 
   useEffect(() => {
@@ -183,6 +185,13 @@ export default function GuruPage() {
           }}
         />
       </div>
+      {tab === 'daily' && (
+        <PageSizeSelect
+          id="guru-page-size"
+          value={pageSize}
+          onChange={setPageSize}
+        />
+      )}
     </div>
   );
 
@@ -350,7 +359,7 @@ export default function GuruPage() {
                     </tr>
                   ) : (
                     sortedAttendances.map((rec, idx) => (
-                      <tr key={rec.id}>
+                      <tr key={rec.id} className={idx >= pageSize ? 'print-only-row' : undefined}>
                         <td className="num">{idx + 1}</td>
                         <td className="num" style={{ fontWeight: 600 }}>{formatDisplayDate(rec.date)}</td>
                         <td className="num">{rec.checkIn ?? '-'}</td>

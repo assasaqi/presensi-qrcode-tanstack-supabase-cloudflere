@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Buildings,
   CalendarBlank,
   CalendarCheck,
@@ -178,6 +179,13 @@ function useNavModel() {
           icon: <Buildings size={18} className="icon-amber" aria-hidden="true" />,
           isActive: (path) => path.startsWith('/classes'),
         },
+        {
+          id: 'master-subjects',
+          href: '/subjects',
+          label: 'Data Mapel',
+          icon: <BookOpen size={18} className="icon-indigo" aria-hidden="true" />,
+          isActive: (path) => path.startsWith('/subjects'),
+        },
       ]
     : isWakaKurikulum
       ? [teachersSubItem]
@@ -255,7 +263,7 @@ function useNavModel() {
     {
       id: 'master',
       href: isAdmin ? '/students' : '/teachers',
-      matchPrefix: isAdmin ? ['/students', '/teachers', '/classes'] : ['/teachers'],
+      matchPrefix: isAdmin ? ['/students', '/teachers', '/classes', '/subjects'] : ['/teachers'],
       label: 'Data Master',
       icon: <UsersThree size={18} className="icon-amber" aria-hidden="true" />,
       visible: isAdmin || isWakaKurikulum,

@@ -21,6 +21,7 @@ import {
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { CarryOverModal } from '../components/CarryOverModal';
 import { NativeDialog } from '../components/NativeDialog';
+import { DEFAULT_PAGE_SIZE, PageSizeSelect } from '../components/PageSizeSelect';
 import { PhotoUploadField } from '../components/PhotoUploadField';
 import { QrCodeImage } from '../components/QrCodeImage';
 import { RowActionMenu } from '../components/RowActionMenu';
@@ -54,8 +55,6 @@ interface ConfirmActionState {
   danger?: boolean;
   onConfirm: () => void;
 }
-
-const PAGE_SIZE = 25;
 
 const MTS_JABATAN_GROUPS: ReadonlyArray<{ label: string; options: readonly string[] }> = [
   {
@@ -210,6 +209,7 @@ export default function MasterDataPage() {
   const [search, setSearch] = useState('');
   const [studentClassFilter, setStudentClassFilter] = useState<string>('all');
   const [pageIndex, setPageIndex] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [cardTarget, setCardTarget] = useState<'student' | 'teacher'>('student');
   const [cardClassId, setCardClassId] = useState<string>(classes[0]?.id ? String(classes[0].id) : 'all');
   const [confirmState, setConfirmState] = useState<ConfirmActionState | null>(null);
@@ -366,15 +366,15 @@ export default function MasterDataPage() {
     });
   }, [classes, search, classSort, teacherMap, yearMap]);
 
-  const studentTotalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
-  const teacherTotalPages = Math.max(1, Math.ceil(filteredTeachers.length / PAGE_SIZE));
+  const studentTotalPages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
+  const teacherTotalPages = Math.max(1, Math.ceil(filteredTeachers.length / pageSize));
   const pagedStudents = useMemo(
-    () => filteredStudents.slice((pageIndex - 1) * PAGE_SIZE, pageIndex * PAGE_SIZE),
-    [filteredStudents, pageIndex],
+    () => filteredStudents.slice((pageIndex - 1) * pageSize, pageIndex * pageSize),
+    [filteredStudents, pageIndex, pageSize],
   );
   const pagedTeachers = useMemo(
-    () => filteredTeachers.slice((pageIndex - 1) * PAGE_SIZE, pageIndex * PAGE_SIZE),
-    [filteredTeachers, pageIndex],
+    () => filteredTeachers.slice((pageIndex - 1) * pageSize, pageIndex * pageSize),
+    [filteredTeachers, pageIndex, pageSize],
   );
 
   const openStudentCreate = () => {
@@ -893,6 +893,15 @@ export default function MasterDataPage() {
                   </select>
                 </div>
 
+                <PageSizeSelect
+                  id="student-page-size"
+                  value={pageSize}
+                  onChange={(next) => {
+                    setPageSize(next);
+                    setPageIndex(1);
+                  }}
+                />
+
                 <search className="field filter-search">
                   <label htmlFor="master-search" className="visually-hidden">Cari</label>
                   <input
@@ -931,7 +940,7 @@ export default function MasterDataPage() {
                   ) : (
                     pagedStudents.map((s, idx) => (
                       <tr key={s.id}>
-                        <td className="num">{(pageIndex - 1) * PAGE_SIZE + idx + 1}</td>
+                        <td className="num">{(pageIndex - 1) * pageSize + idx + 1}</td>
                         {renderEntityPhotoCell(s.photoUrl, s.name)}
                         <td className="cell-wrap" style={{ fontWeight: 600 }}>
                           <span className="cell-two-lines" title={s.name}>{s.name}</span>
@@ -1003,7 +1012,7 @@ export default function MasterDataPage() {
             <div className="panel-table-foot">
               <span className="num">
                 {studentTotalPages > 1
-                  ? `${(pageIndex - 1) * PAGE_SIZE + 1}–${Math.min(pageIndex * PAGE_SIZE, filteredStudents.length)} dari ${filteredStudents.length} siswa`
+                  ? `${(pageIndex - 1) * pageSize + 1}–${Math.min(pageIndex * pageSize, filteredStudents.length)} dari ${filteredStudents.length} siswa`
                   : `${filteredStudents.length} siswa`}
               </span>
               {studentTotalPages > 1 && (
@@ -1037,6 +1046,14 @@ export default function MasterDataPage() {
           <section className="panel-table">
             <div className="panel-table-head">
               <div className="panel-table-filters no-print" role="region" aria-label="Filter Data Guru">
+                <PageSizeSelect
+                  id="teacher-page-size"
+                  value={pageSize}
+                  onChange={(next) => {
+                    setPageSize(next);
+                    setPageIndex(1);
+                  }}
+                />
                 <search className="field filter-search">
                   <label htmlFor="master-search" className="visually-hidden">Cari</label>
                   <input
@@ -1079,7 +1096,7 @@ export default function MasterDataPage() {
                       const hasAccount = teacherAccountSet.has(t.id);
                       return (
                       <tr key={t.id}>
-                        <td className="num">{(pageIndex - 1) * PAGE_SIZE + idx + 1}</td>
+                        <td className="num">{(pageIndex - 1) * pageSize + idx + 1}</td>
                         {renderEntityPhotoCell(t.photoUrl, t.name)}
                         <td className="cell-wrap" style={{ fontWeight: 600 }}>
                           <span className="cell-two-lines" title={t.name}>{t.name}</span>
@@ -1232,7 +1249,7 @@ export default function MasterDataPage() {
             <div className="panel-table-foot">
               <span className="num">
                 {teacherTotalPages > 1
-                  ? `${(pageIndex - 1) * PAGE_SIZE + 1}–${Math.min(pageIndex * PAGE_SIZE, filteredTeachers.length)} dari ${filteredTeachers.length} guru`
+                  ? `${(pageIndex - 1) * pageSize + 1}–${Math.min(pageIndex * pageSize, filteredTeachers.length)} dari ${filteredTeachers.length} guru`
                   : `${filteredTeachers.length} guru`}
               </span>
               {teacherTotalPages > 1 && (
@@ -1266,6 +1283,14 @@ export default function MasterDataPage() {
           <section className="panel-table">
             <div className="panel-table-head">
               <div className="panel-table-filters no-print" role="region" aria-label="Filter Data Kelas">
+                <PageSizeSelect
+                  id="class-page-size"
+                  value={pageSize}
+                  onChange={(next) => {
+                    setPageSize(next);
+                    setPageIndex(1);
+                  }}
+                />
                 <search className="field filter-search">
                   <label htmlFor="master-search" className="visually-hidden">Cari</label>
                   <input
@@ -1304,7 +1329,7 @@ export default function MasterDataPage() {
                         const y = yearMap.get(c.academicYearId);
                         const homeroom = c.homeroomTeacherId ? teacherMap.get(c.homeroomTeacherId) : null;
                         return (
-                          <tr key={c.id}>
+                          <tr key={c.id} className={idx >= pageSize ? 'print-only-row' : undefined}>
                             <td className="num">{idx + 1}</td>
                             <td style={{ fontWeight: 700 }}>{c.name}</td>
                             <td className="num">{formatNumericClassLevel(c.level)}</td>
@@ -1352,7 +1377,13 @@ export default function MasterDataPage() {
             </div>
 
             <div className="panel-table-foot num">
-              <span>{classes.length} kelas</span>
+              <span>
+                {filteredClasses.length === 0
+                  ? '0 kelas'
+                  : filteredClasses.length > pageSize
+                    ? `Menampilkan 1–${pageSize} dari ${filteredClasses.length} kelas`
+                    : `${filteredClasses.length} kelas`}
+              </span>
             </div>
           </section>
         )}

@@ -50,6 +50,7 @@ alter table public.school_settings add column if not exists location_radius_mete
 alter table public.school_settings add column if not exists recaptcha_enabled boolean not null default false;
 alter table public.school_settings add column if not exists recaptcha_site_key varchar(255);
 alter table public.school_settings add column if not exists recaptcha_secret_key text;
+alter table public.school_settings add column if not exists active_curriculum varchar(100);
 
 -- ---------------------------------------------------------------------
 -- Tahun ajaran

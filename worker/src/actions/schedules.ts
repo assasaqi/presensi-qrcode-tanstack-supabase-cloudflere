@@ -225,7 +225,7 @@ export async function generateSchedulesAction(ctx: Ctx): Promise<Response> {
   const { data } = await readBody(ctx);
   const rawMode = text(data, 'mode');
   const mode: 'replace' | 'fill' = rawMode === 'fill' ? 'fill' : 'replace';
-  const curriculum = text(data, 'curriculum');
+  const requestedCurriculum = text(data, 'curriculum');
 
   const [setting, activeYear, teachers, rules, allSubjects] = await Promise.all([
     getSetting(ctx),
@@ -240,6 +240,8 @@ export async function generateSchedulesAction(ctx: Ctx): Promise<Response> {
       ctx.db.from('subjects').select('id, curriculum, name, jjm').order('id') as never,
     ).catch(() => [] as Pick<SubjectRow, 'id' | 'curriculum' | 'name' | 'jjm'>[]),
   ]);
+
+  const curriculum = requestedCurriculum || (setting.active_curriculum ?? '').trim();
 
   const curriculumSubjects = sortSubjectsByRegulation(
     curriculum !== ''

@@ -73,6 +73,7 @@ const KioskPage = lazyWithRetry(() => import('./pages/KioskPage'));
 const ReportsPage = lazyWithRetry(() => import('./pages/ReportsPage'));
 const MonthlyReportPage = lazyWithRetry(() => import('./pages/MonthlyReportPage'));
 const MasterDataPage = lazyWithRetry(() => import('./pages/MasterDataPage'));
+const SubjectsPage = lazyWithRetry(() => import('./pages/SubjectsPage'));
 const CalendarPage = lazyWithRetry(() => import('./pages/CalendarPage'));
 const PicketSchedulePage = lazyWithRetry(() => import('./pages/PicketSchedulePage'));
 const TeachingSchedulePage = lazyWithRetry(() => import('./pages/TeachingSchedulePage'));
@@ -245,6 +246,7 @@ const routeTree = rootRoute.addChildren([
     makeGuardedRoute('/teachers', MasterDataPage, ['admin'], true),
     makeGuardedRoute('/students', MasterDataPage, ['admin']),
     makeGuardedRoute('/classes', MasterDataPage, ['admin']),
+    makeGuardedRoute('/subjects', SubjectsPage, ['admin']),
     makeGuardedRoute('/calendar', CalendarPage, ['admin', 'kepala_madrasah', 'guru', 'wali_kelas'], true),
     makeGuardedRoute('/holidays', CalendarPage, ['admin'], true),
     makeGuardedRoute('/picket-schedules', PicketSchedulePage, ['admin', 'piket', 'kepala_madrasah'], true),

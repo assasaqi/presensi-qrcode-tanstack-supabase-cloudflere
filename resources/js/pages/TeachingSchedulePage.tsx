@@ -19,6 +19,7 @@ import {
   WEEKDAY_LABELS as DAY_LABELS,
 } from '../services/operationalSlots';
 import { teacherToneStyle } from '../services/scheduleColor';
+import { abbreviateMapel } from '../services/teacherMapel';
 import { AcademicYear, AttendanceRule, SharedPageProps, Subject } from '../types/attendance';
 
 interface ScheduleRow {
@@ -201,15 +202,26 @@ export default function TeachingSchedulePage() {
     }
     return Array.from(map.entries()).map(([name, count]) => ({ name, count }));
   }, [subjects]);
+  const activeCurriculumSetting = schoolSetting?.activeCurriculum?.trim() || '';
+  const preferredCurriculumName = activeCurriculumSetting || 'Kurikulum Berbasis Cinta (KBC)';
   const [generateCurriculum, setGenerateCurriculum] = useState<string>(() => {
-    const preferred = curriculumOptions.find((c) => c.name === 'Kurikulum Berbasis Cinta (KBC)');
+    const preferred = curriculumOptions.find((c) => c.name === preferredCurriculumName);
     return preferred?.name ?? curriculumOptions[0]?.name ?? '';
   });
+  const activeCurriculumName =
+    curriculumOptions.find((c) => c.name === preferredCurriculumName)?.name ??
+    curriculumOptions[0]?.name ??
+    '';
   const effectiveGenerateCurriculum = curriculumOptions.some((c) => c.name === generateCurriculum)
     ? generateCurriculum
-    : (curriculumOptions.find((c) => c.name === 'Kurikulum Berbasis Cinta (KBC)')?.name ??
-        curriculumOptions[0]?.name ??
-        '');
+    : activeCurriculumName;
+  const activeCurriculumSubjects = useMemo(
+    () =>
+      activeCurriculumName
+        ? subjects.filter((s) => s.curriculum === activeCurriculumName)
+        : [],
+    [subjects, activeCurriculumName],
+  );
   const selectedCurriculumSubjects = useMemo(
     () =>
       effectiveGenerateCurriculum
@@ -219,8 +231,7 @@ export default function TeachingSchedulePage() {
   );
   const dynamicMapelGroups = useMemo(() => {
     if (subjects.length === 0) return MAPEL_GROUPS;
-    const targetList =
-      selectedCurriculumSubjects.length > 0 ? selectedCurriculumSubjects : subjects;
+    const targetList = activeCurriculumSubjects.length > 0 ? activeCurriculumSubjects : subjects;
     const groups = new Map<string, string[]>();
     const seen = new Set<string>();
     for (const s of targetList) {
@@ -233,7 +244,7 @@ export default function TeachingSchedulePage() {
       groups.set(groupName, arr);
     }
     return Array.from(groups.entries()).map(([label, options]) => ({ label, options }));
-  }, [subjects, selectedCurriculumSubjects]);
+  }, [subjects, activeCurriculumSubjects]);
   const dynamicMapelSet = useMemo(
     () => new Set(dynamicMapelGroups.flatMap((g) => g.options)),
     [dynamicMapelGroups],
@@ -621,11 +632,14 @@ export default function TeachingSchedulePage() {
                                     >
                                       <span className="schedule-chip-class">
                                         <span>{item.kelas || '-'}</span>
+                                        <span className="schedule-chip-dot" aria-hidden="true">·</span>
+                                        <span className="schedule-chip-mapel-inline" title={item.mapel}>
+                                          {abbreviateMapel(item.mapel)}
+                                        </span>
                                         {isConflict && (
                                           <Warning size={12} weight="fill" aria-hidden="true" />
                                         )}
                                       </span>
-                                      <span className="schedule-chip-mapel">{item.mapel}</span>
                                       <span className="schedule-chip-teacher">{item.teacherName}</span>
                                     </button>
                                   );
@@ -765,6 +779,9 @@ export default function TeachingSchedulePage() {
                   </optgroup>
                 ))}
               </select>
+              {activeCurriculumName && (
+                <span className="cell-sub">Kurikulum aktif: {activeCurriculumName}</span>
+              )}
               {form.errors.mapel && <span className="error-msg">{form.errors.mapel}</span>}
             </div>
 
@@ -922,7 +939,7 @@ export default function TeachingSchedulePage() {
               {curriculumOptions.length === 0 ? (
                 <div className="feedback-card" data-tone="warn" role="status">
                   <span>
-                    Belum ada data di halaman <strong>Pengaturan → Mata Pelajaran</strong>. Jadwal akan disusun dari jabatan guru aktif.
+                    Belum ada data di halaman <strong>Data Master → Data Mapel</strong>. Jadwal akan disusun dari jabatan guru aktif.
                   </span>
                 </div>
               ) : (
@@ -934,7 +951,9 @@ export default function TeachingSchedulePage() {
                 >
                   {curriculumOptions.map((cur) => (
                     <option key={cur.name} value={cur.name}>
-                      {cur.name} ({cur.count} mapel)
+                      {cur.name === activeCurriculumName
+                        ? `${cur.name} (${cur.count} mapel · Aktif)`
+                        : `${cur.name} (${cur.count} mapel)`}
                     </option>
                   ))}
                 </select>

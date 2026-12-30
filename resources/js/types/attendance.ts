@@ -29,6 +29,7 @@ export interface SchoolSettings {
   recaptchaSiteKey?: string;
   hasRecaptchaSecret?: boolean;
   recaptchaActive?: boolean;
+  activeCurriculum?: string | null;
 }
 
 export interface AcademicYear {
@@ -170,6 +171,20 @@ export interface TeachingScheduleRecapItem {
   totalHours: number;
   classCount: number;
   subjectCount: number;
+}
+
+export interface TeachingScheduleRecapMatrixItem {
+  id: number;
+  teacherId: number;
+  teacherName: string;
+  teacherNip: string | null;
+  teacherPosition: string;
+  teacherActive: boolean;
+  dayOfWeek: number;
+  mapel: string;
+  kelas: string;
+  jamKe: string;
+  slots: number[];
 }
 
 export interface AttendanceRecord {

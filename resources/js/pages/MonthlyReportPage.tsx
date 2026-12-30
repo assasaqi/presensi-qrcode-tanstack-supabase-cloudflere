@@ -1,6 +1,7 @@
 import { Printer } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
 import { MonthPickerInput } from '../components/DatePickerInput';
+import { DEFAULT_PAGE_SIZE, PageSizeSelect } from '../components/PageSizeSelect';
 import { PrintReportFooter, PrintReportHeader } from '../components/PrintReportHeader';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { Head, useAppNavigation, usePage } from '../lib/navigation';
@@ -117,6 +118,7 @@ export default function MonthlyReportPage() {
   const [selectedMonth, setSelectedMonth] = useState(filters?.month ?? today.slice(0, 7));
   const [selectedClassId, setSelectedClassId] = useState<string>(filters?.classId ?? 'all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [monthlySort, setMonthlySort] = useState<
     SortState<'name' | 'nisn' | 'group' | 'hadir' | 'terlambat' | 'sakit' | 'izin' | 'dinas' | 'alpa' | 'pct'>
   >(null);
@@ -610,6 +612,12 @@ export default function MonthlyReportPage() {
                 </div>
               )}
 
+              <PageSizeSelect
+                id="monthly-page-size"
+                value={pageSize}
+                onChange={setPageSize}
+              />
+
               <search className="field filter-search">
                 <label htmlFor="monthly-search" className="visually-hidden">Cari</label>
                 <input
@@ -660,7 +668,7 @@ export default function MonthlyReportPage() {
                             ? 'warn'
                             : 'err';
                     return (
-                      <tr key={entity.id}>
+                      <tr key={entity.id} className={idx >= pageSize ? 'print-only-row' : undefined}>
                         <td className="num">{idx + 1}</td>
                         <td className="cell-wrap" style={{ fontWeight: 600 }}>
                           <span className="cell-two-lines" title={entity.name}>{entity.name}</span>
@@ -696,7 +704,9 @@ export default function MonthlyReportPage() {
 
           <div className="panel-table-foot num">
             <span>
-              {filteredEntities.length} {isTeacher ? 'guru' : 'siswa'}
+              {filteredEntities.length > pageSize
+                ? `Menampilkan 1–${pageSize} dari ${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`
+                : `${filteredEntities.length} ${isTeacher ? 'guru' : 'siswa'}`}
             </span>
             <span>{formatDisplayMonth(selectedMonth)}</span>
           </div>

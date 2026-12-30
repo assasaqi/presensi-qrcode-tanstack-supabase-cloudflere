@@ -79,7 +79,7 @@ export async function updateSchoolSettingAction(ctx: Ctx): Promise<Response> {
   if (
     has(data, 'section') &&
     section !== '' &&
-    !['profile', 'operational', 'location', 'recaptcha'].includes(section)
+    !['profile', 'operational', 'location', 'recaptcha', 'curriculum'].includes(section)
   ) {
     errors.section = 'Bagian pengaturan tidak valid.';
   }
@@ -193,6 +193,12 @@ export async function updateSchoolSettingAction(ctx: Ctx): Promise<Response> {
     if (sec.length > 255) errors.recaptcha_secret_key = 'Secret Key maksimal 255 karakter.';
     else if (sec !== '') updates.recaptcha_secret_key = sec;
   }
+  if (has(data, 'active_curriculum')) {
+    const cur = text(data, 'active_curriculum');
+    if (cur === '') errors.active_curriculum = 'Kurikulum aktif wajib dipilih.';
+    else if (cur.length > 100) errors.active_curriculum = 'Nama kurikulum maksimal 100 karakter.';
+    else updates.active_curriculum = cur;
+  }
 
   const nextLocEnabled = has(updates, 'picket_location_enabled')
     ? Boolean(updates.picket_location_enabled)
@@ -225,7 +231,18 @@ export async function updateSchoolSettingAction(ctx: Ctx): Promise<Response> {
       .from('school_settings')
       .update({ ...updates, updated_at: NOW() })
       .eq('id', setting.id);
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (
+        has(updates, 'active_curriculum') &&
+        (error.code === '42703' || /active_curriculum/i.test(error.message))
+      ) {
+        return flashError(
+          ctx,
+          'Kolom active_curriculum belum ada di database. Jalankan: ALTER TABLE public.school_settings ADD COLUMN IF NOT EXISTS active_curriculum varchar(100);',
+        );
+      }
+      throw new Error(error.message);
+    }
   }
 
   const message =
@@ -237,7 +254,9 @@ export async function updateSchoolSettingAction(ctx: Ctx): Promise<Response> {
           ? 'Pengaturan lokasi presensi Petugas Piket berhasil diperbarui.'
           : section === 'recaptcha'
             ? 'Pengaturan Cloudflare Turnstile berhasil diperbarui.'
-            : 'Pengaturan madrasah berhasil diperbarui.';
+            : section === 'curriculum' && typeof updates.active_curriculum === 'string'
+              ? `Kurikulum aktif berhasil diubah ke ${updates.active_curriculum}.`
+              : 'Pengaturan madrasah berhasil diperbarui.';
   return flashSuccess(ctx, message);
 }
 

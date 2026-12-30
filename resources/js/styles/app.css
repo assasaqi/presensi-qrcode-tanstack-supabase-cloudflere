@@ -4949,17 +4949,18 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.05rem;
+    gap: 0.1rem;
     inline-size: 100%;
     min-inline-size: 0;
     padding: 0.35rem 0.5rem;
     border: 1px solid var(--chip-border, transparent);
-    border-radius: 8px;
+    border-inline-start: 3px solid var(--chip-fg, var(--brand));
+    border-radius: var(--radius-sm);
     background: var(--chip-bg, #f5f8f1);
     color: var(--chip-fg, inherit);
     text-align: start;
     font: inherit;
-    line-height: 1.3;
+    line-height: 1.25;
     cursor: pointer;
     transition: box-shadow 120ms ease, filter 120ms ease;
   }
@@ -5053,7 +5054,7 @@
 
   .schedule-chip-class {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: 0.25rem;
     max-inline-size: 100%;
     font-size: 0.78rem;
@@ -5064,6 +5065,21 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .schedule-chip-dot {
+    flex: 0 0 auto;
+    font-size: 0.76rem;
+    opacity: 0.65;
+  }
+
+  .schedule-chip-mapel-inline {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.76rem;
+    font-weight: 600;
   }
 
   .schedule-chip-mapel {
@@ -5080,8 +5096,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.66rem;
-    opacity: 0.72;
+    font-size: 0.7rem;
+    font-weight: 500;
+    opacity: 0.85;
   }
 
   .schedule-chip-position {
@@ -5190,11 +5207,19 @@
   }
 
   .picket-teacher-cell {
-    display: flex;
+    display: inline-flex;
     flex-wrap: nowrap;
     align-items: center;
     gap: 0.35rem;
+    inline-size: fit-content;
+    max-inline-size: 100%;
     min-inline-size: max-content;
+    padding: 0.25rem 0.5rem;
+    background: var(--chip-bg, var(--bg-subtle));
+    border: 1px solid var(--chip-border, var(--border));
+    border-inline-start: 3px solid var(--chip-fg, var(--brand));
+    border-radius: 6px;
+    color: var(--chip-fg, var(--ink-primary));
     white-space: nowrap;
   }
 
@@ -5220,7 +5245,8 @@
   .picket-teachers-list {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    align-items: flex-start;
+    gap: 0.3rem;
   }
 
   .table-wrapper > table.picket-data-table tr.picket-empty-day-row td {
@@ -5429,7 +5455,7 @@
   }
 
   .table-wrapper > table.teaching-recap-table {
-    min-inline-size: max(100%, 68rem);
+    min-inline-size: max(100%, 44rem);
     table-layout: auto;
   }
 
@@ -5439,7 +5465,7 @@
   }
 
   .table-wrapper > table.teaching-recap-table td.recap-classes-cell {
-    min-inline-size: 30rem;
+    min-inline-size: 16rem;
   }
 
   .table-wrapper > table.teaching-recap-table tbody td {
@@ -5450,6 +5476,23 @@
     vertical-align: middle;
   }
 
+  .recap-teacher-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.42rem 0.55rem;
+    background: var(--chip-bg, var(--bg-subtle));
+    border: 1px solid var(--chip-border, var(--border));
+    border-inline-start: 3.5px solid var(--chip-fg, var(--brand));
+    border-radius: var(--radius-sm);
+    color: var(--chip-fg, var(--ink-primary));
+  }
+
+  .recap-teacher-card .cell-sub {
+    color: var(--chip-fg, var(--ink-secondary));
+    opacity: 0.86;
+  }
+
   .recap-teacher-head {
     display: flex;
     flex-wrap: wrap;
@@ -5458,8 +5501,8 @@
   }
 
   .recap-teacher-name {
-    font-weight: 600;
-    color: var(--ink-primary);
+    font-weight: 700;
+    color: var(--chip-fg, var(--ink-primary));
   }
 
   .recap-pegid {
@@ -5471,32 +5514,40 @@
 
   .recap-class-list {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 0.35rem;
     align-items: start;
   }
 
   .recap-class-group {
     display: grid;
-    gap: 0.25rem;
+    gap: 0.15rem;
     align-content: start;
-    padding: 0.45rem 0.6rem;
-    border: 1px solid var(--border);
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--chip-border, var(--border));
+    border-inline-start: 3px solid var(--chip-fg, var(--brand));
     border-radius: var(--radius-sm);
-    background: var(--bg-subtle);
+    background: var(--chip-bg, var(--bg-subtle));
   }
 
   .recap-class-head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    justify-content: space-between;
-    gap: 0.25rem 0.65rem;
+    justify-content: flex-start;
+    gap: 0.15rem 0.3rem;
   }
 
   .recap-class-name {
+    font-size: 0.8rem;
     font-weight: 700;
-    color: var(--ink-primary);
+    color: var(--chip-fg, var(--ink-primary));
+  }
+
+  .recap-subject-dot {
+    font-size: 0.78rem;
+    color: var(--chip-fg, var(--ink-muted));
+    opacity: 0.65;
   }
 
   .recap-class-hours {
@@ -5506,26 +5557,26 @@
 
   .recap-subject-list {
     display: grid;
-    gap: 0.15rem;
+    gap: 0.2rem;
   }
 
   .recap-subject-row {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.15rem 0.75rem;
-    font-size: 0.8rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.08rem;
+    font-size: 0.78rem;
   }
 
   .recap-subject-name {
-    color: var(--ink-primary);
-    font-weight: 500;
+    color: var(--chip-fg, var(--ink-primary));
+    font-weight: 600;
   }
 
   .recap-subject-meta {
-    font-size: 0.74rem;
-    color: var(--ink-muted);
+    font-size: 0.71rem;
+    color: var(--chip-fg, var(--ink-muted));
+    opacity: 0.85;
   }
 
   .recap-empty {
@@ -8385,9 +8436,33 @@
   gap: 0.4rem;
 }
 
-.subject-per-page .control-input {
+.subject-active-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  block-size: 30px;
+  padding-inline: 0.65rem;
+  white-space: nowrap;
+}
+
+.subject-activate-btn {
+  flex: 0 0 auto;
+  min-block-size: 36px;
+  block-size: 36px;
+  padding-inline: 0.85rem;
+  white-space: nowrap;
+}
+
+.subject-per-page .control-input,
+.table-page-size-select {
   inline-size: auto;
   min-inline-size: 4.75rem;
+}
+
+.table-page-size-field {
+  flex: 0 0 auto;
+  inline-size: auto;
 }
 
 .subject-search {
@@ -8443,6 +8518,191 @@
   .subject-toolbar .control-input {
     block-size: 44px;
     min-block-size: 44px;
+  }
+}
+
+/* =========================================================
+   Rekap Jadwal Mengajar — Cetak Matriks 1 Lembar (A4 Landscape)
+   ========================================================= */
+.recap-print-only {
+  display: none;
+}
+
+@media print {
+  @page recap-a4-landscape {
+    size: 297mm 210mm;
+    margin: 6mm;
+    @top-left { content: ""; }
+    @top-center { content: ""; }
+    @top-right { content: ""; }
+    @bottom-left { content: ""; }
+    @bottom-center { content: ""; }
+    @bottom-right { content: ""; }
+  }
+
+  .recap-matrix-print-page {
+    page: recap-a4-landscape;
+  }
+
+  .recap-print-only {
+    display: block !important;
+  }
+
+  table.teaching-recap-matrix {
+    inline-size: 100% !important;
+    min-inline-size: 0 !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+  }
+
+  table.teaching-recap-matrix thead th,
+  table.teaching-recap-matrix tbody th.recap-matrix-slot,
+  table.teaching-recap-matrix tbody td.recap-matrix-cell {
+    position: static !important;
+    border: 1px solid #000000 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    text-align: left !important;
+  }
+
+  table.teaching-recap-matrix thead th {
+    padding: 1.2mm 1.5mm !important;
+    background: #f2f2f2 !important;
+    font-size: 7pt !important;
+    font-weight: 700 !important;
+    line-height: 1.15 !important;
+  }
+
+  table.teaching-recap-matrix thead th.recap-matrix-corner,
+  table.teaching-recap-matrix tbody th.recap-matrix-slot {
+    inline-size: 9% !important;
+    min-inline-size: 0 !important;
+  }
+
+  table.teaching-recap-matrix tbody th.recap-matrix-slot {
+    padding: 1mm 1.2mm !important;
+    vertical-align: middle !important;
+    font-weight: 400 !important;
+  }
+
+  table.teaching-recap-matrix tbody td.recap-matrix-cell {
+    padding: 0.9mm 1.2mm !important;
+    vertical-align: top !important;
+    white-space: normal !important;
+  }
+
+  .recap-slot-label {
+    font-size: 6.8pt !important;
+    font-weight: 700 !important;
+    line-height: 1.15 !important;
+    color: #000000 !important;
+  }
+
+  .recap-slot-time {
+    margin-block-start: 0.3mm !important;
+    font-size: 6pt !important;
+    line-height: 1.1 !important;
+    color: #000000 !important;
+  }
+
+  .recap-matrix-cell-list {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.45mm !important;
+  }
+
+  .recap-matrix-entry {
+    padding: 0.45mm 0.9mm !important;
+    background: var(--chip-bg, #ffffff) !important;
+    border: 0.5pt solid var(--chip-border, #888888) !important;
+    border-inline-start: 1.8pt solid var(--chip-fg, #000000) !important;
+    border-radius: 2pt !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .recap-matrix-compact-row {
+    display: block !important;
+    font-size: 5.9pt !important;
+    line-height: 1.2 !important;
+    color: var(--chip-fg, #000000) !important;
+    overflow-wrap: break-word;
+  }
+
+  .recap-compact-teacher {
+    font-weight: 700 !important;
+  }
+
+  .recap-compact-mapel {
+    font-weight: 500 !important;
+  }
+
+  .recap-compact-class {
+    font-weight: 700 !important;
+  }
+
+  table.teaching-recap-matrix tbody tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .recap-matrix-print-page .print-only-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8mm !important;
+    margin-block-end: 2.5mm !important;
+    padding-block-end: 1.5mm !important;
+    border-block-end: 1pt solid #000000 !important;
+  }
+
+  .recap-matrix-print-page .print-kop {
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .recap-matrix-print-page .print-kop-logo {
+    inline-size: 11mm !important;
+    block-size: 11mm !important;
+  }
+
+  .recap-matrix-print-page .print-kop-name {
+    font-size: 10pt !important;
+    line-height: 1.15 !important;
+  }
+
+  .recap-matrix-print-page .print-kop-sub {
+    font-size: 6.8pt !important;
+    line-height: 1.15 !important;
+  }
+
+  .recap-matrix-print-page .print-meta {
+    margin: 0 !important;
+    text-align: right !important;
+  }
+
+  .recap-matrix-print-page .print-meta-title {
+    font-size: 9.5pt !important;
+    line-height: 1.15 !important;
+  }
+
+  .recap-matrix-print-page .print-meta-sub {
+    font-size: 6.8pt !important;
+    line-height: 1.15 !important;
+  }
+
+  .recap-matrix-print-page .print-only-footer {
+    margin-block-start: 2.5mm !important;
+    padding-block-start: 0 !important;
+    font-size: 6.8pt !important;
+    line-height: 1.2 !important;
+  }
+
+  .recap-matrix-print-page .print-signature-space {
+    block-size: 9mm !important;
   }
 }
 
