@@ -20,7 +20,7 @@ import type {
 import { baseProps, loadAcademicYears, loadClasses, loadTeachersForMaster, mapClass } from './shared';
 
 export type MasterTab = 'students' | 'teachers' | 'classes' | 'cards';
-export type SettingsTab = 'school' | 'operational' | 'subjects' | 'users' | 'security' | 'holidays' | 'rules' | 'academic-years';
+export type SettingsTab = 'school' | 'operational' | 'subjects' | 'users' | 'security' | 'notifications' | 'holidays' | 'rules' | 'academic-years';
 
 export async function renderMaster(ctx: Ctx, tab: MasterTab): Promise<Record<string, unknown>> {
   const user = ctx.user!;

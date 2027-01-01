@@ -1,7 +1,8 @@
-import { CheckCircle, PencilSimple, Plus, Printer, Trash } from '@phosphor-icons/react';
+import { PencilSimple, Plus, Printer, Trash } from '@phosphor-icons/react';
 import { FormEvent, useMemo, useState } from 'react';
 import { sortSubjectsByRegulation } from '../../../shared/subjectOrder';
 import { useAppForm as useForm, useAppNavigation } from '../lib/navigation';
+import { setFlashMessage } from '../lib/queryClient';
 import { getTodayIso } from '../services/date';
 import { SchoolSettings, Subject } from '../types/attendance';
 import { NativeDialog } from './NativeDialog';
@@ -9,6 +10,7 @@ import { DEFAULT_PAGE_SIZE, PageSizeSelect } from './PageSizeSelect';
 import { PrintReportFooter, PrintReportHeader } from './PrintReportHeader';
 import { RowActionMenu } from './RowActionMenu';
 import { SortableTh, nextSort, sortRows, type SortState } from './SortableTh';
+import { StatusSwitch } from './ToggleSwitch';
 
 const CURRICULUM_OPTIONS = [
   'Kurikulum Merdeka',
@@ -93,6 +95,15 @@ export function SubjectsPanel({ subjects, schoolSetting, showHeading = true }: S
       },
       {
         preserveScroll: true,
+        onError: (errs) => {
+          const msg =
+            errs.active_curriculum ||
+            errs.section ||
+            errs.error ||
+            Object.values(errs)[0] ||
+            'Gagal mengaktifkan kurikulum. Pastikan kolom active_curriculum sudah ada di database dan server backend sudah diperbarui.';
+          setFlashMessage({ error: msg });
+        },
         onFinish: () => setActivatingCurriculum(false),
       },
     );
@@ -226,21 +237,19 @@ export function SubjectsPanel({ subjects, schoolSetting, showHeading = true }: S
                   ))}
                 </select>
               </div>
-              {isSelectedActive ? (
-                <span className="status-tag subject-active-badge" data-tone="ok">
-                  <CheckCircle size={13} weight="fill" aria-hidden="true" />
-                  <span>Aktif</span>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-sm subject-activate-btn"
-                  disabled={activatingCurriculum}
-                  onClick={activateSelectedCurriculum}
-                >
-                  <span>{activatingCurriculum ? 'Mengaktifkan...' : 'Aktifkan'}</span>
-                </button>
-              )}
+              <StatusSwitch
+                checked={isSelectedActive}
+                disabled={activatingCurriculum}
+                ariaLabel={`Kurikulum ${subjectCurriculum} aktif`}
+                title={
+                  isSelectedActive
+                    ? `${subjectCurriculum} sedang aktif`
+                    : `Aktifkan ${subjectCurriculum}`
+                }
+                onChange={(next) => {
+                  if (next) activateSelectedCurriculum();
+                }}
+              />
               <div className="subject-per-page">
                 <PageSizeSelect
                   id="subject-page-size"

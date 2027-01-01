@@ -47,6 +47,11 @@ export async function resolvePageForPath(
     return { component: 'LoginPage', props, url: '/login' };
   }
 
+  if (user.must_change_password) {
+    if (path !== '/ganti-password') return resolvePageForPath(ctx, '/ganti-password', opts);
+    return { component: 'ChangePasswordPage', props: await baseProps(ctx), url: '/ganti-password' };
+  }
+
   const home = homePathForRole(user.role);
   if (path === '/' || path === '/login') {
     return resolvePageForPath(ctx, home, opts);
@@ -142,6 +147,7 @@ export async function resolvePageForPath(
     case '/settings/subjects':
     case '/settings/users':
     case '/settings/security':
+    case '/settings/notifications':
     case '/academic-years':
     case '/attendance-rules': {
       if (!isAdmin) deny();
@@ -152,6 +158,7 @@ export async function resolvePageForPath(
           '/settings/subjects': 'subjects',
           '/settings/users': 'users',
           '/settings/security': 'security',
+          '/settings/notifications': 'notifications',
           '/academic-years': 'academic-years',
           '/attendance-rules': 'rules',
         } as Record<string, SettingsTab>

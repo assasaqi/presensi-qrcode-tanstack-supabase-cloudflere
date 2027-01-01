@@ -623,7 +623,7 @@ export default function PicketSchedulePage() {
 
             <div className="field">
               <div className="picket-kegiatan-head">
-                <label id="picket-kegiatan-label">Kegiatan / Tugas Piket</label>
+                <label id="picket-kegiatan-label">Kegiatan</label>
                 <span className="cell-sub num">
                   {form.data.kegiatan.length > 0
                     ? `${form.data.kegiatan.length} dipilih`

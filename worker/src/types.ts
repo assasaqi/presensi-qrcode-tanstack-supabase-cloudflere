@@ -31,6 +31,11 @@ export interface SchoolSettingRow {
   recaptcha_site_key?: string | null;
   recaptcha_secret_key?: string | null;
   active_curriculum?: string | null;
+  scan_sound_enabled?: boolean;
+  scan_voice_enabled?: boolean;
+  scan_notify_success?: boolean;
+  scan_notify_error?: boolean;
+  scan_notify_browser?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -67,6 +72,7 @@ export interface UserRow {
   photo_path?: string | null;
   kiosk_pin_hash: string | null;
   is_active: boolean;
+  must_change_password?: boolean;
 }
 
 export interface ClassRow {
@@ -189,6 +195,7 @@ export interface AuthUser {
   additionalTasks: string[];
   isWakaKurikulum: boolean;
   isStudentPicketToday: boolean;
+  must_change_password?: boolean;
 }
 
 export interface PageResult {

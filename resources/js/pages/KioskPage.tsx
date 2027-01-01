@@ -23,8 +23,19 @@ import { queryClient } from '../lib/queryClient';
 import { usePicketLocation } from '../services/geolocation';
 import { getJson, HttpStatusError, postJson } from '../services/http';
 import { createQrHoldState, evaluateQrCameraFrame } from '../services/qrHoldGuard';
+import {
+  browserNotificationPermission,
+  requestBrowserNotificationPermission,
+  showScanBrowserNotification,
+} from '../services/scanNotifications';
 import { playScanSound, unlockScanAudio } from '../services/sound';
-import { primeScanSpeech, speakScanFeedback, stopScanSpeech, unlockScanSpeech } from '../services/speech';
+import {
+  buildScanNotification,
+  primeScanSpeech,
+  speakScanFeedback,
+  stopScanSpeech,
+  unlockScanSpeech,
+} from '../services/speech';
 import {
   AttendanceRecord,
   Classroom,
@@ -49,6 +60,11 @@ interface WakeLockSentinelLike {
 export default function KioskPage() {
   const { props } = usePage<KioskProps>();
   const { auth, schoolSetting, teachers, classes, students, todayAttendances: initialAttendances } = props;
+  const scanSoundEnabled = schoolSetting?.scanSoundEnabled !== false;
+  const scanVoiceEnabled = schoolSetting?.scanVoiceEnabled !== false;
+  const scanNotifySuccess = schoolSetting?.scanNotifySuccess !== false;
+  const scanNotifyError = schoolSetting?.scanNotifyError !== false;
+  const scanNotifyBrowser = Boolean(schoolSetting?.scanNotifyBrowser);
   const isPiketGeofenced =
     (auth.user?.role === 'piket' ||
       (auth.user?.role !== 'admin' && Boolean(auth.user?.isStudentPicketToday))) &&
@@ -81,6 +97,22 @@ export default function KioskPage() {
   const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
   const scanningRef = useRef(false);
   const mutedRef = useRef(false);
+  const notifyConfigRef = useRef({
+    scanSoundEnabled,
+    scanVoiceEnabled,
+    scanNotifySuccess,
+    scanNotifyError,
+    scanNotifyBrowser,
+  });
+  useEffect(() => {
+    notifyConfigRef.current = {
+      scanSoundEnabled,
+      scanVoiceEnabled,
+      scanNotifySuccess,
+      scanNotifyError,
+      scanNotifyBrowser,
+    };
+  }, [scanSoundEnabled, scanVoiceEnabled, scanNotifySuccess, scanNotifyError, scanNotifyBrowser]);
   const lastDecodedRef = useRef(createQrHoldState());
   const feedbackTimerRef = useRef<number | null>(null);
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
@@ -97,9 +129,13 @@ export default function KioskPage() {
   }, [muted]);
 
   const unlockAudioFeedback = useCallback(() => {
+    const cfg = notifyConfigRef.current;
+    if (cfg.scanNotifyBrowser && browserNotificationPermission() === 'default') {
+      void requestBrowserNotificationPermission();
+    }
     if (mutedRef.current) return;
-    unlockScanAudio();
-    unlockScanSpeech();
+    if (cfg.scanSoundEnabled) unlockScanAudio();
+    if (cfg.scanVoiceEnabled) unlockScanSpeech();
   }, []);
 
   useEffect(() => {
@@ -193,6 +229,21 @@ export default function KioskPage() {
     }, 4000);
   }, []);
 
+  const notifyScanResult = useCallback((result: ScanEvaluation) => {
+    const cfg = notifyConfigRef.current;
+    if (result.ok ? !cfg.scanNotifySuccess : !cfg.scanNotifyError) return;
+    const kind: 'ok' | 'warn' | 'err' =
+      result.tone === 'err' ? 'err' : result.tone === 'warn' ? 'warn' : 'ok';
+    const soundMuted = mutedRef.current || !cfg.scanSoundEnabled;
+    const voiceMuted = mutedRef.current || !cfg.scanVoiceEnabled;
+    playScanSound(kind, soundMuted);
+    speakScanFeedback(result, voiceMuted);
+    if (cfg.scanNotifyBrowser) {
+      const note = buildScanNotification(result);
+      showScanBrowserNotification(note.title, note.detail);
+    }
+  }, []);
+
   const submitQrToken = useCallback(
     async (rawToken: string) => {
       const cleaned = rawToken.trim();
@@ -217,8 +268,7 @@ export default function KioskPage() {
             };
             setScanResult(errEval);
             scheduleFeedbackClear();
-            playScanSound('err', mutedRef.current);
-            speakScanFeedback(errEval, mutedRef.current);
+            notifyScanResult(errEval);
             return;
           }
           coordsPayload = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
@@ -230,11 +280,7 @@ export default function KioskPage() {
         });
         setScanResult(result);
         scheduleFeedbackClear();
-        playScanSound(
-          result.tone === 'err' ? 'err' : result.tone === 'warn' ? 'warn' : 'ok',
-          mutedRef.current,
-        );
-        speakScanFeedback(result, mutedRef.current);
+        notifyScanResult(result);
         await refreshToday();
         if (result.ok) {
           await queryClient.invalidateQueries({ queryKey: ['page'] });
@@ -258,13 +304,12 @@ export default function KioskPage() {
         };
         setScanResult(errEval);
         scheduleFeedbackClear();
-        playScanSound('err', mutedRef.current);
-        speakScanFeedback(errEval, mutedRef.current);
+        notifyScanResult(errEval);
       } finally {
         scanningRef.current = false;
       }
     },
-    [refreshToday, scheduleFeedbackClear, isPiketGeofenced, picketLocation],
+    [refreshToday, scheduleFeedbackClear, isPiketGeofenced, picketLocation, notifyScanResult],
   );
 
   const submitQrTokenRef = useRef(submitQrToken);
@@ -595,8 +640,10 @@ export default function KioskPage() {
                     {scanResult.entityName && (
                       <div className="scan-feedback-person">
                         <span className="scan-feedback-name">{scanResult.entityName}</span>
-                        {scanResult.entityRoleLabel && (
-                          <span className="scan-feedback-role">{scanResult.entityRoleLabel}</span>
+                        {scanResult.entityType && (
+                          <span className="scan-feedback-role">
+                            {scanResult.entityType === 'teacher' ? 'Guru' : 'Siswa'}
+                          </span>
                         )}
                       </div>
                     )}

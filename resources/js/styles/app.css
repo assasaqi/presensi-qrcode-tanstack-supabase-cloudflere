@@ -3846,7 +3846,8 @@
       margin-block-start: 0.25rem;
     }
 
-    .settings-security-grid {
+    .settings-security-grid,
+    .settings-notification-grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }
@@ -3885,6 +3886,264 @@
   .settings-security-grid .checkbox-pill {
     max-inline-size: 100%;
     white-space: normal;
+  }
+
+  /* =========================================================
+     Pengaturan Notifikasi Scan QR (2 Kolom)
+     ========================================================= */
+  .settings-notification-grid {
+    align-items: stretch;
+  }
+
+  .settings-notification-grid > form.panel,
+  .settings-notification-grid > .panel {
+    min-inline-size: 0;
+  }
+
+  .settings-notification-grid > .scan-example-panel {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .setting-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.9rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+  }
+
+  .setting-toggle:hover {
+    border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+  }
+
+  .setting-toggle:has(input:disabled) {
+    cursor: progress;
+    opacity: 0.7;
+  }
+
+  .setting-toggle-switch input:disabled {
+    cursor: progress;
+  }
+
+  .setting-toggle:has(input:focus-visible) {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  .setting-toggle-text {
+    min-inline-size: 0;
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--ink-primary);
+  }
+
+  .setting-toggle-switch {
+    position: relative;
+    display: inline-flex;
+    inline-size: 2.55rem;
+    block-size: 1.45rem;
+    flex: 0 0 auto;
+  }
+
+  .setting-toggle-switch input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 1;
+  }
+
+  .setting-toggle-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink-muted) 38%, transparent);
+    transition: background-color 0.18s ease;
+  }
+
+  .setting-toggle-track::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 0.19rem;
+    inset-inline-start: 0.19rem;
+    inline-size: 1.07rem;
+    block-size: 1.07rem;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    transition: transform 0.18s ease;
+  }
+
+  .setting-toggle-switch input:checked + .setting-toggle-track {
+    background: var(--brand);
+  }
+
+  .setting-toggle-switch input:checked + .setting-toggle-track::after {
+    transform: translateX(1.1rem);
+  }
+
+  .setting-toggle-switch input:focus-visible + .setting-toggle-track {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  .status-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .status-switch.is-disabled {
+    cursor: default;
+  }
+
+  .status-switch.is-disabled .setting-toggle-switch input {
+    cursor: default;
+  }
+
+  .scan-example-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-block-end: 0.9rem;
+  }
+
+  .scan-example-heading > svg {
+    flex: 0 0 auto;
+    margin-block-start: 0.1rem;
+  }
+
+  .scan-example-list {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .scan-example-card {
+    --example-accent: var(--info-fg);
+    --example-bg: var(--info-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--border);
+    border-inline-start: 3px solid var(--example-accent);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    min-inline-size: 0;
+  }
+
+  .scan-example-card[data-tone='ok'] {
+    --example-accent: var(--ok-fg);
+    --example-bg: var(--ok-bg);
+  }
+
+  .scan-example-card[data-tone='warn'] {
+    --example-accent: var(--warn-fg);
+    --example-bg: var(--warn-bg);
+  }
+
+  .scan-example-card[data-tone='err'] {
+    --example-accent: var(--err-fg);
+    --example-bg: var(--err-bg);
+  }
+
+  .scan-example-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .scan-example-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    color: var(--ink-primary);
+    font-size: 0.86rem;
+  }
+
+  .scan-example-title > svg {
+    color: var(--example-accent);
+    flex: 0 0 auto;
+  }
+
+  .scan-example-badge {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    padding: 0.15rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--example-bg);
+    color: var(--example-accent);
+    white-space: nowrap;
+  }
+
+  .scan-example-desc {
+    font-size: 0.78rem;
+    color: var(--ink-secondary);
+    line-height: 1.45;
+  }
+
+  .scan-example-speech {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: calc(var(--radius-md) - 2px);
+    background: var(--bg-surface);
+    border: 1px dashed var(--border);
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--ink-primary);
+  }
+
+  .scan-example-speech-label {
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .scan-example-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .scan-example-hint {
+    margin-block-start: 0.75rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--radius-md);
+    background: var(--warn-bg);
+    color: var(--warn-fg);
+    font-size: 0.78rem;
+  }
+
+  .scan-example-footnote {
+    margin-block-start: auto;
+    padding-block-start: 0.85rem;
+    font-size: 0.74rem;
+  }
+
+  .scan-notification-autosave {
+    margin-block-start: 0.35rem;
+    font-size: 0.74rem;
   }
 
   .settings-location-radius-row {

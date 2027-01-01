@@ -107,6 +107,27 @@ describe('HTTP routing & middleware', () => {
     expect(res.headers.get('content-type')).toContain('application/json');
   });
 
+  it('throttle PIN kiosk: 5 percobaan/menit lalu 429', async () => {
+    const ip = '203.0.113.88';
+    for (let i = 0; i < 5; i++) {
+      const res = await app.request(
+        '/kiosk/verify-exit',
+        { method: 'POST', headers: mutationHeaders({ 'cf-connecting-ip': ip }), body: JSON.stringify({ credential: '1234' }) },
+        env,
+      );
+      expect(res.status).toBe(401);
+    }
+    const limited = await app.request(
+      '/kiosk/verify-exit',
+      { method: 'POST', headers: mutationHeaders({ 'cf-connecting-ip': ip }), body: JSON.stringify({ credential: '1234' }) },
+      env,
+    );
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBe('60');
+    const body = (await limited.json()) as { message: string };
+    expect(body.message).toContain('Terlalu banyak percobaan PIN');
+  });
+
   it('throttle login: 15 percobaan/menit/IP lalu 429', async () => {
     const ip = '203.0.113.77';
     for (let i = 0; i < 15; i++) {

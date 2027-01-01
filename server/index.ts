@@ -17,13 +17,25 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
 
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+const PG_HOST = process.env.PGHOST || '127.0.0.1';
+const PG_USER = process.env.PGUSER || 'postgres';
 const DB = {
-  host: process.env.PGHOST || '127.0.0.1',
+  host: PG_HOST,
   port: Number(process.env.PGPORT || 5432),
-  user: process.env.PGUSER || 'postgres',
-  password: process.env.PGPASSWORD || 'root',
+  user: PG_USER,
+  // Password default Laragon hanya untuk database di mesin sendiri.
+  password: process.env.PGPASSWORD ?? (LOOPBACK_HOSTS.has(PG_HOST) ? 'root' : ''),
   database: process.env.PGDATABASE || 'presensiqr',
 };
+
+if (!LOOPBACK_HOSTS.has(PG_HOST) && !process.env.PGPASSWORD) {
+  console.error('PGPASSWORD wajib diisi untuk database non-lokal (PGHOST bukan loopback).');
+  process.exit(1);
+}
+if (PG_USER === 'postgres' && !process.env.PGUSER) {
+  console.warn('⚠ Memakai user PostgreSQL default "postgres" (superuser). Untuk produksi, gunakan role khusus dengan hak terbatas.');
+}
 
 // Header keamanan untuk semua respons server lokal (HTML, aset, API).
 // Nilainya sama dengan `public/_headers` (yang hanya dibaca Cloudflare).
@@ -77,7 +89,7 @@ const server = serve(
   (info) => {
     console.log(`PresensiQR lokal berjalan di http://${HOST}:${info.port}`);
     console.log(`Database : postgresql://${DB.user}@${DB.host}:${DB.port}/${DB.database}`);
-    console.log(`Login    : username 50202062186002 / password GantiPasswordSegera!123 / PIN 482910`);
+    console.log('Login    : gunakan akun Super Admin yang dibuat oleh "npm run db:local" (kredensial ditampilkan sekali saat seeding)');
   },
 );
 

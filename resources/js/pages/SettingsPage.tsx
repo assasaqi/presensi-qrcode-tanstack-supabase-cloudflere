@@ -1,14 +1,17 @@
 import {
+  Bell,
   CheckCircle,
+  Clock,
   ImageSquare,
   MapPin,
   PencilSimple,
   Plus,
-  Prohibit,
   ShieldCheck,
+  SpeakerHigh,
   Trash,
   UploadSimple,
   User as UserIcon,
+  WarningCircle,
 } from '@phosphor-icons/react';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { DatePickerInput } from '../components/DatePickerInput';
@@ -17,12 +20,23 @@ import { PhotoUploadField } from '../components/PhotoUploadField';
 import { RowActionMenu } from '../components/RowActionMenu';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { SubjectsPanel } from '../components/SubjectsPanel';
+import { StatusSwitch, ToggleField } from '../components/ToggleSwitch';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { requestCurrentPosition } from '../services/geolocation';
 import { compressImageFile } from '../services/imageCompression';
-import { AcademicYear, AttendanceRule, Role, SharedPageProps, Subject, User } from '../types/attendance';
+import { playScanSound, unlockScanAudio } from '../services/sound';
+import { buildScanNotification, speakScanFeedback, unlockScanSpeech } from '../services/speech';
+import {
+  AcademicYear,
+  AttendanceRule,
+  Role,
+  ScanEvaluation,
+  SharedPageProps,
+  Subject,
+  User,
+} from '../types/attendance';
 
-type SettingsTab = 'school' | 'operational' | 'subjects' | 'users' | 'security';
+type SettingsTab = 'school' | 'operational' | 'subjects' | 'users' | 'notifications' | 'security';
 type LegacySettingsTab = 'academic-years' | 'rules' | 'holidays';
 
 interface SettingsProps extends SharedPageProps {
@@ -40,6 +54,91 @@ interface ConfirmState {
   danger?: boolean;
   onConfirm: () => void;
 }
+
+interface ScanNotificationExample {
+  id: string;
+  title: string;
+  tone: 'ok' | 'warn' | 'err';
+  beepLabel: string;
+  description: string;
+  sample: ScanEvaluation;
+}
+
+const SCAN_NOTIFICATION_EXAMPLES: readonly ScanNotificationExample[] = [
+  {
+    id: 'check-in-success',
+    title: 'Presensi Masuk Berhasil',
+    tone: 'ok',
+    beepLabel: 'Nada berhasil',
+    description: 'Kartu QR siswa atau guru dipindai saat datang tepat waktu.',
+    sample: {
+      ok: true,
+      httpStatus: 200,
+      code: 'CHECK_IN_SUCCESS',
+      tone: 'ok',
+      headline: 'Presensi masuk berhasil',
+      message: '',
+      actionType: 'check_in',
+      entityName: 'Ahmad Fauzan',
+      entityRoleLabel: 'Siswa · XI RPL 1',
+      entityType: 'student',
+    },
+  },
+  {
+    id: 'check-in-late',
+    title: 'Presensi Masuk Terlambat',
+    tone: 'warn',
+    beepLabel: 'Nada peringatan',
+    description: 'Kartu QR dipindai setelah batas waktu toleransi keterlambatan.',
+    sample: {
+      ok: true,
+      httpStatus: 200,
+      code: 'CHECK_IN_SUCCESS',
+      tone: 'warn',
+      headline: 'Presensi masuk terlambat',
+      message: '',
+      actionType: 'check_in',
+      status: 'terlambat',
+      entityName: 'Ahmad Fauzan',
+      entityRoleLabel: 'Siswa · XI RPL 1',
+      entityType: 'student',
+    },
+  },
+  {
+    id: 'check-out-success',
+    title: 'Presensi Pulang Berhasil',
+    tone: 'ok',
+    beepLabel: 'Nada berhasil',
+    description: 'Kartu QR siswa atau guru dipindai saat pulang.',
+    sample: {
+      ok: true,
+      httpStatus: 200,
+      code: 'CHECK_OUT_SUCCESS',
+      tone: 'ok',
+      headline: 'Presensi pulang berhasil',
+      message: '',
+      actionType: 'check_out',
+      entityName: 'Ahmad Fauzan',
+      entityRoleLabel: 'Siswa · XI RPL 1',
+      entityType: 'student',
+    },
+  },
+  {
+    id: 'scan-error',
+    title: 'Scan Gagal',
+    tone: 'err',
+    beepLabel: 'Nada gagal',
+    description: 'Kartu QR tidak terdaftar atau hasil scan ditolak sistem.',
+    sample: {
+      ok: false,
+      httpStatus: 422,
+      code: 'INVALID_TOKEN',
+      tone: 'err',
+      headline: 'QR tidak dikenali',
+      message: 'Kartu QR tidak terdaftar di data madrasah.',
+    },
+  },
+];
 
 const WEEKDAYS = [
   { id: 1, label: 'Senin' },
@@ -71,6 +170,7 @@ const TAB_ROUTES: Record<SettingsTab, string> = {
   operational: '/settings/operational',
   subjects: '/settings/subjects',
   users: '/settings/users',
+  notifications: '/settings/notifications',
   security: '/settings/security',
 };
 
@@ -79,13 +179,23 @@ const SETTINGS_TABS: readonly { id: SettingsTab; label: string }[] = [
   { id: 'operational', label: 'Operasional' },
   { id: 'subjects', label: 'Mata Pelajaran' },
   { id: 'users', label: 'Akun & PIN Pemindai QR' },
+  { id: 'notifications', label: 'Notifikasi Scan QR' },
   { id: 'security', label: 'Keamanan & Lokasi' },
 ];
 
 // Tahun Ajaran & Aturan Jam kini tergabung ke dalam tab Operasional.
 const normalizeTab = (raw: string | undefined): SettingsTab => {
   if (raw === 'academic-years' || raw === 'rules') return 'operational';
-  if (raw === 'school' || raw === 'operational' || raw === 'subjects' || raw === 'users' || raw === 'security') return raw;
+  if (
+    raw === 'school' ||
+    raw === 'operational' ||
+    raw === 'subjects' ||
+    raw === 'users' ||
+    raw === 'notifications' ||
+    raw === 'security'
+  ) {
+    return raw;
+  }
   return 'school';
 };
 
@@ -98,6 +208,13 @@ const ROLE_LABELS: Record<Role, string> = {
 };
 
 const isTeacherRole = (role: Role): boolean => role === 'guru' || role === 'wali_kelas';
+
+type ScanNotificationField =
+  | 'scan_sound_enabled'
+  | 'scan_voice_enabled'
+  | 'scan_notify_success'
+  | 'scan_notify_error'
+  | 'scan_notify_browser';
 
 export default function SettingsPage() {
   const { props } = usePage<SettingsProps>();
@@ -115,6 +232,8 @@ export default function SettingsPage() {
   const [logoClientError, setLogoClientError] = useState<string | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [notificationHint, setNotificationHint] = useState<string | null>(null);
+  const [notificationSaving, setNotificationSaving] = useState(false);
   const [yearSort, setYearSort] = useState<SortState<'name' | 'semester' | 'period' | 'status'>>(null);
   const [ruleSort, setRuleSort] = useState<
     SortState<'target' | 'day' | 'checkIn' | 'tolerance' | 'cutoff' | 'checkOut'>
@@ -269,6 +388,15 @@ export default function SettingsPage() {
     recaptcha_secret_key: '',
   });
 
+  const scanNotificationForm = useForm({
+    section: 'scan_notifications',
+    scan_sound_enabled: schoolSetting?.scanSoundEnabled !== false,
+    scan_voice_enabled: schoolSetting?.scanVoiceEnabled !== false,
+    scan_notify_success: schoolSetting?.scanNotifySuccess !== false,
+    scan_notify_error: schoolSetting?.scanNotifyError !== false,
+    scan_notify_browser: Boolean(schoolSetting?.scanNotifyBrowser),
+  });
+
   useEffect(() => {
     if (!schoolSetting) return;
     profileForm.setData({
@@ -304,6 +432,14 @@ export default function SettingsPage() {
       recaptcha_enabled: Boolean(schoolSetting.recaptchaEnabled),
       recaptcha_site_key: schoolSetting.recaptchaSiteKey ?? '',
     }));
+    scanNotificationForm.setData({
+      section: 'scan_notifications',
+      scan_sound_enabled: schoolSetting.scanSoundEnabled !== false,
+      scan_voice_enabled: schoolSetting.scanVoiceEnabled !== false,
+      scan_notify_success: schoolSetting.scanNotifySuccess !== false,
+      scan_notify_error: schoolSetting.scanNotifyError !== false,
+      scan_notify_browser: Boolean(schoolSetting.scanNotifyBrowser),
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schoolSetting]);
 
@@ -521,6 +657,44 @@ export default function SettingsPage() {
     });
   };
 
+  const saveScanNotificationChange = (field: ScanNotificationField, checked: boolean) => {
+    const previous = scanNotificationForm.data[field];
+    scanNotificationForm.setData(field, checked);
+    setNotificationHint(null);
+    setNotificationSaving(true);
+    void mutate(
+      'PUT',
+      '/settings/school',
+      { section: 'scan_notifications', [field]: checked },
+      {
+        onSuccess: () => scanNotificationForm.clearErrors(),
+        onError: (errs) => {
+          if (typeof previous === 'boolean') scanNotificationForm.setData(field, previous);
+          scanNotificationForm.clearErrors();
+          for (const [key, message] of Object.entries(errs)) {
+            if (message && key in scanNotificationForm.data) {
+              scanNotificationForm.setError(key as keyof typeof scanNotificationForm.data, message);
+            }
+          }
+        },
+        onFinish: () => setNotificationSaving(false),
+      },
+    );
+  };
+
+  const handleTestScanExample = (example: ScanNotificationExample) => {
+    setNotificationHint(null);
+    const form = scanNotificationForm.data;
+    if (!form.scan_sound_enabled && !form.scan_voice_enabled) {
+      setNotificationHint('Aktifkan bunyi beep atau suara panggilan di panel pengaturan untuk menguji suara.');
+      return;
+    }
+    unlockScanAudio();
+    unlockScanSpeech();
+    if (form.scan_sound_enabled) playScanSound(example.tone, false);
+    if (form.scan_voice_enabled) speakScanFeedback(example.sample, false);
+  };
+
   const submitYear = (e: FormEvent) => {
     e.preventDefault();
     yearForm.post('/academic-years', {
@@ -555,7 +729,7 @@ export default function SettingsPage() {
           <div>
             <h1 className="page-title">Pengaturan</h1>
             <p className="page-subtitle">
-              Kelola profil madrasah, jam presensi, tahun ajaran, mata pelajaran, akun, dan keamanan.
+              Kelola profil madrasah, jam presensi, tahun ajaran, mata pelajaran, akun, notifikasi scan QR, dan keamanan.
             </p>
           </div>
         </div>
@@ -741,8 +915,7 @@ export default function SettingsPage() {
                       <SortableTh label="Tahun Ajaran" sortKey="name" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '6.5rem' }} />
                       <SortableTh label="Semester" sortKey="semester" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '5.25rem' }} />
                       <SortableTh label="Periode" sortKey="period" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '11rem' }} />
-                      <SortableTh label="Status" sortKey="status" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '5rem' }} />
-                      <th scope="col" style={{ textAlign: 'right', minInlineSize: '4.75rem' }}>Aksi</th>
+                      <SortableTh label="Status" sortKey="status" sort={yearSort} onToggle={(k) => setYearSort((s) => nextSort(s, k))} style={{ minInlineSize: '7rem' }} />
                     </tr>
                   </thead>
                   <tbody>
@@ -753,34 +926,24 @@ export default function SettingsPage() {
                         <td>{y.semester === 'genap' ? 'Genap' : 'Ganjil'}</td>
                         <td className="num">{y.startDate} s.d. {y.endDate}</td>
                         <td>
-                          <span className="status-tag" data-tone={y.isActive ? 'ok' : 'neutral'}>
-                            {y.isActive ? 'Aktif' : 'Arsip'}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: 'right' }}>
-                          {!y.isActive ? (
-                            <RowActionMenu
-                              ariaLabel={`Aksi tahun ajaran ${y.name}`}
-                              actions={[
-                                {
-                                  key: 'activate',
-                                  label: 'Aktifkan',
-                                  title: `Aktifkan ${y.name} (${y.semester === 'genap' ? 'Genap' : 'Ganjil'})`,
-                                  iconOnly: true,
-                                  icon: <CheckCircle size={14} aria-hidden="true" />,
-                                  onClick: () =>
-                                    setConfirmState({
-                                      title: 'Aktifkan Tahun Ajaran',
-                                      message: `Ubah periode aktif menjadi ${y.name} (${y.semester === 'genap' ? 'Genap' : 'Ganjil'})? Data Kelas, Data Siswa, Jadwal Mengajar, dan Jadwal Piket pada periode baru akan mulai kosong dan dapat ditarik dari periode lama lewat tombol Tarik Data.`,
-                                      confirmLabel: 'Aktifkan Periode',
-                                      onConfirm: () => void mutate('POST', `/academic-years/${y.id}/activate`, {}),
-                                    }),
-                                },
-                              ]}
-                            />
-                          ) : (
-                            <span className="cell-sub">Sedang aktif</span>
-                          )}
+                          <StatusSwitch
+                            checked={y.isActive}
+                            ariaLabel={`Status tahun ajaran ${y.name}`}
+                            title={
+                              y.isActive
+                                ? `${y.name} sedang aktif`
+                                : `Aktifkan ${y.name} (${y.semester === 'genap' ? 'Genap' : 'Ganjil'})`
+                            }
+                            onChange={(next) => {
+                              if (!next) return;
+                              setConfirmState({
+                                title: 'Aktifkan Tahun Ajaran',
+                                message: `Ubah periode aktif menjadi ${y.name} (${y.semester === 'genap' ? 'Genap' : 'Ganjil'})? Data Kelas, Data Siswa, Jadwal Mengajar, dan Jadwal Piket pada periode baru akan mulai kosong dan dapat ditarik dari periode lama lewat tombol Tarik Data.`,
+                                confirmLabel: 'Aktifkan Periode',
+                                onConfirm: () => void mutate('POST', `/academic-years/${y.id}/activate`, {}),
+                              });
+                            }}
+                          />
                         </td>
                       </tr>
                     ))}
@@ -940,9 +1103,30 @@ export default function SettingsPage() {
                           </span>
                         </td>
                         <td>
-                          <span className="status-tag" data-tone={u.isActive ? 'ok' : 'err'}>
-                            {u.isActive ? 'Aktif' : 'Nonaktif'}
-                          </span>
+                          <StatusSwitch
+                            checked={u.isActive}
+                            disabled={isSelf}
+                            ariaLabel={`Status akun ${u.name}`}
+                            title={
+                              isSelf
+                                ? 'Akun sendiri tidak dapat dinonaktifkan'
+                                : u.isActive
+                                  ? `Nonaktifkan akun ${u.name}`
+                                  : `Aktifkan akun ${u.name}`
+                            }
+                            onChange={(next) => {
+                              if (isSelf) return;
+                              setConfirmState({
+                                title: next ? 'Aktifkan Akun' : 'Nonaktifkan Akun',
+                                message: next
+                                  ? `Aktifkan kembali akun ${u.name}?`
+                                  : `Nonaktifkan akun ${u.name}? Pengguna ini tidak dapat masuk ke sistem sampai diaktifkan kembali.`,
+                                confirmLabel: next ? 'Aktifkan' : 'Nonaktifkan',
+                                danger: !next,
+                                onConfirm: () => void mutate('POST', `/users/${u.id}/toggle-active`, {}),
+                              });
+                            }}
+                          />
                         </td>
                         <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                           <RowActionMenu
@@ -957,26 +1141,6 @@ export default function SettingsPage() {
                               },
                               ...(!isSelf
                                 ? [
-                                    {
-                                      key: 'toggle',
-                                      label: u.isActive ? 'Nonaktifkan' : 'Aktifkan',
-                                      iconOnly: true,
-                                      icon: u.isActive ? (
-                                        <Prohibit size={14} aria-hidden="true" />
-                                      ) : (
-                                        <CheckCircle size={14} aria-hidden="true" />
-                                      ),
-                                      onClick: () =>
-                                        setConfirmState({
-                                          title: u.isActive ? 'Nonaktifkan Akun' : 'Aktifkan Akun',
-                                          message: u.isActive
-                                            ? `Nonaktifkan akun ${u.name}? Pengguna ini tidak dapat masuk ke sistem sampai diaktifkan kembali.`
-                                            : `Aktifkan kembali akun ${u.name}?`,
-                                          confirmLabel: u.isActive ? 'Nonaktifkan' : 'Aktifkan',
-                                          danger: u.isActive,
-                                          onConfirm: () => void mutate('POST', `/users/${u.id}/toggle-active`, {}),
-                                        }),
-                                    },
                                     {
                                       key: 'delete',
                                       label: 'Hapus',
@@ -1007,6 +1171,141 @@ export default function SettingsPage() {
           </section>
         )}
 
+        {tab === 'notifications' && (
+          <div className="grid-2 settings-security-grid settings-notification-grid">
+            <form
+              onSubmit={(e) => e.preventDefault()}
+              className="panel"
+              aria-label="Pengaturan Notifikasi Scan QR"
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                <Bell size={20} className="icon-indigo" aria-hidden="true" />
+                <h2 className="panel-title panel-title-tight">Notifikasi Scan QR</h2>
+              </div>
+              <div className="cell-sub" style={{ marginBottom: '1rem' }}>
+                Atur bunyi dan pemberitahuan yang muncul di perangkat pemindai (kiosk) setiap kali kartu QR dipindai.
+              </div>
+
+              <div className="form-stack">
+                <div className="form-section">
+                  <div className="form-section-title">Suara</div>
+                  <ToggleField
+                    label="Bunyikan beep saat scan QR"
+                    checked={scanNotificationForm.data.scan_sound_enabled}
+                    disabled={notificationSaving}
+                    onChange={(checked) => saveScanNotificationChange('scan_sound_enabled', checked)}
+                  />
+                  <ToggleField
+                    label="Suara panggilan nama dan status kehadiran"
+                    checked={scanNotificationForm.data.scan_voice_enabled}
+                    disabled={notificationSaving}
+                    onChange={(checked) => saveScanNotificationChange('scan_voice_enabled', checked)}
+                  />
+                </div>
+
+                <div className="form-section">
+                  <div className="form-section-title">Jenis Notifikasi</div>
+                  <ToggleField
+                    label="Berikan notifikasi saat scan berhasil"
+                    checked={scanNotificationForm.data.scan_notify_success}
+                    disabled={notificationSaving}
+                    onChange={(checked) => saveScanNotificationChange('scan_notify_success', checked)}
+                  />
+                  <ToggleField
+                    label="Berikan notifikasi saat scan gagal atau ditolak"
+                    checked={scanNotificationForm.data.scan_notify_error}
+                    disabled={notificationSaving}
+                    onChange={(checked) => saveScanNotificationChange('scan_notify_error', checked)}
+                  />
+                </div>
+
+                <div className="form-section">
+                  <div className="form-section-title">Notifikasi Browser</div>
+                  <ToggleField
+                    label="Tampilkan notifikasi desktop browser saat tab pemindai tidak aktif"
+                    checked={scanNotificationForm.data.scan_notify_browser}
+                    disabled={notificationSaving}
+                    onChange={(checked) => saveScanNotificationChange('scan_notify_browser', checked)}
+                  />
+                  <div className="cell-sub">
+                    Memerlukan izin notifikasi dari browser. Notifikasi hanya muncul ketika tab PresensiQR sedang tidak
+                    aktif agar tidak mengganggu layar kiosk.
+                  </div>
+                </div>
+
+                <div className="cell-sub scan-notification-autosave" role="status">
+                  {notificationSaving
+                    ? 'Menyimpan perubahan...'
+                    : 'Perubahan sakelar langsung tersimpan otomatis.'}
+                </div>
+                {scanNotificationForm.errors.error && (
+                  <span className="error-msg">{scanNotificationForm.errors.error}</span>
+                )}
+                {scanNotificationForm.errors.section && (
+                  <span className="error-msg">{scanNotificationForm.errors.section}</span>
+                )}
+              </div>
+            </form>
+
+            <section className="panel scan-example-panel" aria-label="Contoh Suara Notifikasi">
+              <div className="scan-example-heading">
+                <div>
+                  <h2 className="panel-title panel-title-tight">Contoh Suara Notifikasi</h2>
+                  <div className="cell-sub">
+                    Dengarkan contoh beep dan suara panggilan untuk setiap jenis hasil scan QR.
+                  </div>
+                </div>
+                <SpeakerHigh size={20} className="icon-indigo" aria-hidden="true" />
+              </div>
+
+              <div className="scan-example-list">
+                {SCAN_NOTIFICATION_EXAMPLES.map((example) => {
+                  const notification = buildScanNotification(example.sample);
+                  const ExampleIcon =
+                    example.tone === 'err' ? WarningCircle : example.tone === 'warn' ? Clock : CheckCircle;
+                  return (
+                    <article key={example.id} className="scan-example-card" data-tone={example.tone}>
+                      <div className="scan-example-top">
+                        <span className="scan-example-title">
+                          <ExampleIcon size={18} weight="fill" aria-hidden="true" />
+                          <span>{example.title}</span>
+                        </span>
+                        <span className="scan-example-badge">{example.beepLabel}</span>
+                      </div>
+                      <div className="scan-example-desc">{example.description}</div>
+                      <div className="scan-example-speech">
+                        <span className="scan-example-speech-label">Suara panggilan</span>
+                        <span>&ldquo;{notification.speech}&rdquo;</span>
+                      </div>
+                      <div className="scan-example-actions">
+                        <button
+                          type="button"
+                          className="btn btn-tonal btn-sm"
+                          onClick={() => handleTestScanExample(example)}
+                          aria-label={`Tes suara ${example.title}`}
+                        >
+                          <SpeakerHigh size={14} aria-hidden="true" />
+                          <span>Tes Suara</span>
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {notificationHint && (
+                <div className="cell-sub scan-example-hint" role="status">
+                  {notificationHint}
+                </div>
+              )}
+              <div className="cell-sub scan-example-footnote">
+                Tes suara mengikuti pilihan <strong>Bunyikan beep</strong> dan <strong>Suara panggilan</strong> di panel
+                pengaturan. Suara panggilan memakai voice perempuan berbahasa Indonesia.
+              </div>
+            </section>
+          </div>
+        )}
+
         {tab === 'security' && (
           <div className="grid-2 settings-security-grid">
             <form onSubmit={submitLocation} className="panel" aria-label="Lokasi Presensi Petugas Piket">
@@ -1019,14 +1318,11 @@ export default function SettingsPage() {
               </div>
 
               <div className="form-stack">
-                <label className="checkbox-pill" style={{ justifySelf: 'start' }}>
-                  <input
-                    type="checkbox"
-                    checked={locationForm.data.picket_location_enabled}
-                    onChange={(e) => locationForm.setData('picket_location_enabled', e.target.checked)}
-                  />
-                  <span>Wajibkan validasi GPS untuk Petugas Piket</span>
-                </label>
+                <ToggleField
+                  label="Wajibkan validasi GPS untuk Petugas Piket"
+                  checked={locationForm.data.picket_location_enabled}
+                  onChange={(checked) => locationForm.setData('picket_location_enabled', checked)}
+                />
 
                 <div className="grid-2">
                   <div className="field">
@@ -1108,14 +1404,11 @@ export default function SettingsPage() {
               </div>
 
               <div className="form-stack">
-                <label className="checkbox-pill" style={{ justifySelf: 'start' }}>
-                  <input
-                    type="checkbox"
-                    checked={recaptchaForm.data.recaptcha_enabled}
-                    onChange={(e) => recaptchaForm.setData('recaptcha_enabled', e.target.checked)}
-                  />
-                  <span>Aktifkan Cloudflare Turnstile saat login</span>
-                </label>
+                <ToggleField
+                  label="Aktifkan Cloudflare Turnstile saat login"
+                  checked={recaptchaForm.data.recaptcha_enabled}
+                  onChange={(checked) => recaptchaForm.setData('recaptcha_enabled', checked)}
+                />
 
                 <div className="field">
                   <label htmlFor="rc-site">Site Key Turnstile</label>
@@ -1535,14 +1828,11 @@ export default function SettingsPage() {
                 />
               </div>
             </div>
-            <label className="checkbox-pill" style={{ justifySelf: 'start' }}>
-              <input
-                type="checkbox"
-                checked={yearForm.data.is_active}
-                onChange={(e) => yearForm.setData('is_active', e.target.checked)}
-              />
-              <span>Langsung aktifkan tahun ajaran ini</span>
-            </label>
+            <ToggleField
+              label="Langsung aktifkan tahun ajaran ini"
+              checked={yearForm.data.is_active}
+              onChange={(checked) => yearForm.setData('is_active', checked)}
+            />
           </div>
           <div className="dialog-footer dialog-footer-inline">
             <button type="button" className="btn" onClick={() => setYearModalOpen(false)}>Batal</button>

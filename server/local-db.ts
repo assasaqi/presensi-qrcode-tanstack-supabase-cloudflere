@@ -636,7 +636,9 @@ export class LocalDb {
       host: config.host ?? '127.0.0.1',
       port: config.port ?? 5432,
       user: config.user ?? 'postgres',
-      password: config.password ?? 'root',
+      password:
+        config.password ??
+        (['127.0.0.1', 'localhost', '::1'].includes(config.host ?? '127.0.0.1') ? 'root' : ''),
       database: config.database ?? 'presensiqr',
       max: 8,
       application_name: 'presensiqr-local',

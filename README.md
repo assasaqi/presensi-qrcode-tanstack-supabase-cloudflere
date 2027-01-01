@@ -24,7 +24,7 @@ Jalankan dua skrip SQL berikut secara berurutan di **Supabase SQL Editor**:
 1. [`database/schema.sql`](database/schema.sql) — membuat/memperbarui 14 tabel, index, constraint, dan trigger `updated_at`.
 2. [`database/supabase-setup.sql`](database/supabase-setup.sql) — mengaktifkan RLS ketat, membuat bucket privat `school-logos`, dan mengisi data awal (pengaturan sekolah, aturan jam, kaldik Kemenag).
 
-> Untuk membuat akun Super Admin pertama pada database Supabase baru, jalankan `npm run db:local` di lokal atau insert baris ke tabel `public.users` dengan hash PBKDF2 (`pbkdf2$50000$...`).
+> Untuk membuat akun Super Admin pertama pada database Supabase baru, jalankan `npm run db:local` di lokal atau insert baris ke tabel `public.users` dengan hash PBKDF2 (`pbkdf2$50000$...`). Kredensial Super Admin awal dibuat acak dan ditampilkan sekali saat seeding; akun tersebut wajib mengganti kata sandi saat pertama kali masuk. Anda dapat menentukan kredensial sendiri lewat env `ADMIN_USERNAME`, `ADMIN_PASSWORD`, dan `ADMIN_PIN`.
 
 ### 2. Konfigurasi Secret & Uji Lokal Worker
 Salin `.dev.vars.example` menjadi `.dev.vars` dan isi kredensial Supabase:
@@ -54,10 +54,12 @@ npm run deploy
 
 Server Node lokal (`server/index.ts`) tetap tersedia sebagai fallback saat menjalankan dengan database PostgreSQL lokal:
 ```bash
-npm run db:local   # inisialisasi DB lokal presensiqr
+npm run db:local   # inisialisasi DB lokal presensiqr (kredensial admin acak ditampilkan sekali)
 npm run build      # build frontend ke dist/client
 npm start          # jalankan di http://127.0.0.1:8787
 ```
+
+Password PostgreSQL default `root` hanya dipakai untuk host loopback (`127.0.0.1`/`localhost`/`::1`); untuk database non-lokal isi `PGPASSWORD`.
 
 ---
 

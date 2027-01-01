@@ -2,17 +2,20 @@ import {
   createSession,
   destroySession,
   ensureCsrfCookie,
+  getCookie,
   getSetting,
   hasWakaTask,
   homePathForRole,
   homeroomClassIds,
+  HttpError,
   jsonResponse,
   loadTeacherAccess,
   pageResponse,
   redirectResponse,
+  SESSION_COOKIE,
   type Ctx,
 } from '../context';
-import { hashSecret, verifySecret } from '../crypto';
+import { hashSecret, sha256Hex, verifySecret } from '../crypto';
 import { renderPath } from '../render';
 import { resolveEntityPhotoUrl } from '../serialize';
 import type { UserRow } from '../types';
@@ -110,6 +113,7 @@ export async function loginAction(ctx: Ctx): Promise<Response> {
   }
 
   const teacherId = user.teacher_id ? Number(user.teacher_id) : null;
+  const mustChangePassword = Boolean(user.must_change_password);
   await createSession(ctx, Number(user.id));
   const [homerooms, teacherAccess] = await Promise.all([
     user.role === 'wali_kelas' ? homeroomClassIds(ctx.db, teacherId) : Promise.resolve([]),
@@ -131,9 +135,10 @@ export async function loginAction(ctx: Ctx): Promise<Response> {
     additionalTasks: teacherAccess.additionalTasks,
     isWakaKurikulum: hasWakaTask(teacherAccess.additionalTasks),
     isStudentPicketToday: teacherAccess.isStudentPicketToday,
+    must_change_password: mustChangePassword,
   };
 
-  const target = homePathForRole(user.role);
+  const target = mustChangePassword ? '/ganti-password' : homePathForRole(user.role);
   if (ctx.wantsInertia) {
     const page = await renderPath(ctx, target);
     return pageResponse(ctx, page);
@@ -143,6 +148,7 @@ export async function loginAction(ctx: Ctx): Promise<Response> {
     return jsonResponse(ctx, {
       ok: true,
       redirectTo: target,
+      mustChangePassword,
       user: {
         id: ctx.user.id,
         name: ctx.user.name,
@@ -155,10 +161,79 @@ export async function loginAction(ctx: Ctx): Promise<Response> {
         additionalTasks: ctx.user.additionalTasks,
         isWakaKurikulum: ctx.user.isWakaKurikulum,
         isStudentPicketToday: ctx.user.isStudentPicketToday,
+        mustChangePassword: ctx.user.must_change_password,
       },
     });
   }
   return redirectResponse(ctx, target, 303);
+}
+
+/** POST /account/change-password & /api/account/change-password */
+export async function changePasswordAction(ctx: Ctx): Promise<Response> {
+  const user = ctx.user;
+  if (!user || !user.is_active) {
+    throw new HttpError(401, 'Silakan masuk terlebih dahulu.');
+  }
+
+  const { data } = await readBody(ctx);
+  const currentPassword = rawText(data, 'current_password');
+  const newPassword = rawText(data, 'password');
+  const confirmation = rawText(data, 'password_confirmation');
+
+  const errors: Record<string, string> = {};
+  if (currentPassword === '') errors.current_password = 'Kata sandi saat ini wajib diisi.';
+  if (newPassword === '') errors.password = 'Kata sandi baru wajib diisi.';
+  else if (newPassword.length < 8) errors.password = 'Kata sandi baru minimal 8 karakter.';
+  else if (newPassword.length > 100) errors.password = 'Kata sandi baru maksimal 100 karakter.';
+  else if (newPassword === currentPassword) errors.password = 'Kata sandi baru harus berbeda dari kata sandi saat ini.';
+  if (newPassword !== confirmation) errors.password_confirmation = 'Konfirmasi kata sandi tidak cocok.';
+  if (Object.keys(errors).length > 0) failure(errors);
+
+  const { data: row, error } = await ctx.db
+    .from('users')
+    .select('password_hash')
+    .eq('id', user.id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const passwordHash = (row as { password_hash?: string | null } | null)?.password_hash ?? null;
+  if (!(await verifySecret(currentPassword, passwordHash))) {
+    failure({ current_password: 'Kata sandi saat ini tidak sesuai.' });
+  }
+
+  const { error: updateErr } = await ctx.db
+    .from('users')
+    .update({
+      password_hash: await hashSecret(newPassword),
+      must_change_password: false,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', user.id);
+  if (updateErr) throw new Error(updateErr.message);
+
+  // Cabut sesi lain milik akun ini, pertahankan sesi yang sedang dipakai.
+  const token = getCookie(ctx.req, SESSION_COOKIE);
+  if (token) {
+    const currentSessionId = await sha256Hex(token);
+    const { data: sessions } = await ctx.db.from('sessions').select('id').eq('user_id', user.id);
+    for (const s of (sessions ?? []) as { id: string }[]) {
+      if (s.id !== currentSessionId) {
+        await ctx.db.from('sessions').delete().eq('id', s.id);
+      }
+    }
+  }
+
+  ctx.user = { ...user, must_change_password: false };
+  const redirectTo = homePathForRole(user.role);
+  if (ctx.wantsInertia) {
+    const page = await renderPath(ctx, redirectTo);
+    return pageResponse(ctx, page);
+  }
+  ensureCsrfCookie(ctx);
+  return jsonResponse(ctx, {
+    ok: true,
+    message: 'Kata sandi berhasil diubah.',
+    redirectTo,
+  });
 }
 
 /** POST /logout & POST /api/logout */

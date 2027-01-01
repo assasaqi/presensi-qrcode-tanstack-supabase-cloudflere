@@ -30,6 +30,11 @@ export interface SchoolSettings {
   hasRecaptchaSecret?: boolean;
   recaptchaActive?: boolean;
   activeCurriculum?: string | null;
+  scanSoundEnabled?: boolean;
+  scanVoiceEnabled?: boolean;
+  scanNotifySuccess?: boolean;
+  scanNotifyError?: boolean;
+  scanNotifyBrowser?: boolean;
 }
 
 export interface AcademicYear {
@@ -64,6 +69,7 @@ export interface User {
   additionalTasks?: string[];
   isWakaKurikulum?: boolean;
   isStudentPicketToday?: boolean;
+  mustChangePassword?: boolean;
 }
 
 export interface Classroom {

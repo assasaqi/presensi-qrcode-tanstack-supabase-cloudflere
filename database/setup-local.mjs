@@ -9,9 +9,12 @@
  * Env opsional (default untuk Laragon):
  *   PGHOST=127.0.0.1  PGPORT=5432  PGUSER=postgres  PGPASSWORD=root
  *   PGDATABASE=presensiqr  PSQL_BIN=C:/laragon/bin/postgresql/pgsql/bin/psql.exe
+ *
+ * Akun Super Admin awal (opsional; bila kosong dibuat acak & ditampilkan sekali):
+ *   ADMIN_USERNAME=admin  ADMIN_PASSWORD=...  ADMIN_PIN=...
  */
 import { spawnSync } from 'node:child_process';
-import { pbkdf2Sync, randomBytes } from 'node:crypto';
+import { pbkdf2Sync, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,11 +22,12 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCHEMA = resolve(HERE, 'schema.sql');
 
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 const DB = {
   host: process.env.PGHOST || '127.0.0.1',
   port: process.env.PGPORT || '5432',
   user: process.env.PGUSER || 'postgres',
-  password: process.env.PGPASSWORD || 'root',
+  password: process.env.PGPASSWORD ?? (LOOPBACK_HOSTS.has(process.env.PGHOST || '127.0.0.1') ? 'root' : ''),
   database: process.env.PGDATABASE || 'presensiqr',
 };
 
@@ -31,13 +35,53 @@ if (!/^[A-Za-z0-9_]+$/.test(DB.database)) {
   console.error(`Nama database tidak valid: ${DB.database}`);
   process.exit(1);
 }
+if (!LOOPBACK_HOSTS.has(DB.host) && !process.env.PGPASSWORD) {
+  console.error('PGPASSWORD wajib diisi untuk database non-lokal (PGHOST bukan loopback).');
+  process.exit(1);
+}
 
-const DEFAULT_ADMIN = {
-  username: '50202062186002',
-  password: 'GantiPasswordSegera!123',
-  kioskPin: '482910',
-  name: 'Super Admin',
-};
+function randomPassword(length = 16) {
+  let out = '';
+  while (out.length < length) out += randomBytes(16).toString('base64url');
+  return out.slice(0, length);
+}
+
+function randomPin(length = 6) {
+  let out = '';
+  for (let i = 0; i < length; i += 1) out += String(randomInt(0, 10));
+  return out;
+}
+
+function buildAdminAccount() {
+  return {
+    username: (process.env.ADMIN_USERNAME || 'admin').trim(),
+    password: process.env.ADMIN_PASSWORD || randomPassword(16),
+    kioskPin: process.env.ADMIN_PIN || randomPin(6),
+    name: 'Super Admin',
+  };
+}
+
+// Kredensial default versi lama (sebelumnya hardcoded) hanya dipakai untuk mendeteksi
+// akun lama yang belum pernah mengganti kata sandi/PIN, lalu memaksanya ganti saat masuk.
+const LEGACY_DEFAULT_PASSWORDS = ['GantiPasswordSegera!123'];
+const LEGACY_DEFAULT_PINS = ['482910'];
+
+function verifyLegacyHash(secret, stored) {
+  if (typeof stored !== 'string') return false;
+  const parts = stored.split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+  const iterations = Number(parts[1]);
+  if (!Number.isFinite(iterations) || iterations < 1000 || iterations > 1_000_000) return false;
+  try {
+    const salt = Buffer.from(parts[2], 'base64');
+    const expected = Buffer.from(parts[3], 'base64');
+    if (expected.length === 0) return false;
+    const actual = pbkdf2Sync(secret, salt, iterations, expected.length, 'sha256');
+    return timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
 
 const PBKDF2_ITERATIONS = 50_000;
 
@@ -128,7 +172,7 @@ function applySchema() {
   console.log('✓ Skema database diterapkan (database/schema.sql).');
 }
 
-function seedSql() {
+function seedSql(admin) {
   const year = currentAcademicYear();
   const statements = [];
 
@@ -157,21 +201,52 @@ where not exists (
 );`);
   }
 
-  const passwordHash = hashSecret(DEFAULT_ADMIN.password);
-  const pinHash = hashSecret(DEFAULT_ADMIN.kioskPin);
-  statements.push(`
-insert into public.users (name, username, password_hash, role, teacher_id, kiosk_pin_hash, is_active)
-select ${sqlString(DEFAULT_ADMIN.name)}, ${sqlString(DEFAULT_ADMIN.username)}, ${sqlString(passwordHash)},
-       'admin', null, ${sqlString(pinHash)}, true
+  if (admin) {
+    const passwordHash = hashSecret(admin.password);
+    const pinHash = hashSecret(admin.kioskPin);
+    statements.push(`
+insert into public.users (name, username, password_hash, role, teacher_id, kiosk_pin_hash, is_active, must_change_password)
+select ${sqlString(admin.name)}, ${sqlString(admin.username)}, ${sqlString(passwordHash)},
+       'admin', null, ${sqlString(pinHash)}, true, true
 where not exists (select 1 from public.users where role = 'admin')
-  and not exists (select 1 from public.users where username = ${sqlString(DEFAULT_ADMIN.username)});`);
+  and not exists (select 1 from public.users where username = ${sqlString(admin.username)});`);
+  }
 
   return statements.join('\n');
 }
 
+function flagCompromisedLegacyAdmins() {
+  const raw = queryScalar(
+    DB.database,
+    `select coalesce(json_agg(json_build_object(
+       'id', id, 'username', username, 'password_hash', password_hash, 'kiosk_pin_hash', kiosk_pin_hash
+     )), '[]'::json)
+     from public.users
+     where role = 'admin' and must_change_password = false`,
+  );
+  let admins = [];
+  try {
+    admins = JSON.parse(raw || '[]');
+  } catch {
+    admins = [];
+  }
+  const flagged = [];
+  for (const admin of admins) {
+    const weakPassword = LEGACY_DEFAULT_PASSWORDS.some((pw) => verifyLegacyHash(pw, admin.password_hash));
+    const weakPin = LEGACY_DEFAULT_PINS.some((pin) => verifyLegacyHash(pin, admin.kiosk_pin_hash));
+    if (!weakPassword && !weakPin) continue;
+    psql(DB.database, [], `update public.users set must_change_password = true where id = ${Number(admin.id)};`);
+    flagged.push(admin.username);
+  }
+  if (flagged.length > 0) {
+    console.log(`⚠ Akun admin masih memakai kredensial default lama, wajib ganti kata sandi saat masuk: ${flagged.join(', ')}`);
+  }
+}
+
 function seed() {
   const hadAdmin = queryScalar(DB.database, "select count(*) from public.users where role = 'admin'") !== '0';
-  psql(DB.database, [], seedSql());
+  const admin = hadAdmin ? null : buildAdminAccount();
+  psql(DB.database, [], seedSql(admin));
   console.log('✓ Data awal diterapkan (idempotent).');
 
   const summary = queryScalar(
@@ -184,13 +259,15 @@ function seed() {
      )`,
   );
   console.log('  Ringkasan:', summary);
-  if (!hadAdmin) {
-    console.log('  Akun Super Admin default dibuat:');
-    console.log(`    Username : ${DEFAULT_ADMIN.username}`);
-    console.log(`    Password : ${DEFAULT_ADMIN.password}`);
-    console.log(`    PIN Kiosk: ${DEFAULT_ADMIN.kioskPin}`);
-    console.log('  ⚠ SEGERA GANTI kata sandi dan PIN melalui menu Pengaturan → Pengguna.');
+  if (!hadAdmin && admin) {
+    console.log('  Akun Super Admin awal dibuat (kredensial hanya ditampilkan sekali):');
+    console.log(`    Username : ${admin.username}`);
+    console.log(`    Password : ${admin.password}`);
+    console.log(`    PIN Kiosk: ${admin.kioskPin}`);
+    console.log('  → Wajib mengganti kata sandi saat pertama kali masuk.');
+    console.log('  → Bisa ditentukan sendiri lewat env ADMIN_USERNAME / ADMIN_PASSWORD / ADMIN_PIN.');
   }
+  flagCompromisedLegacyAdmins();
 }
 
 try {

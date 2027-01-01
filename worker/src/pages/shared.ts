@@ -27,6 +27,7 @@ export async function baseProps(ctx: Ctx): Promise<Record<string, unknown>> {
             additionalTasks: u.additionalTasks,
             isWakaKurikulum: u.isWakaKurikulum,
             isStudentPicketToday: u.isStudentPicketToday,
+            mustChangePassword: Boolean(u.must_change_password),
           }
         : null,
     },

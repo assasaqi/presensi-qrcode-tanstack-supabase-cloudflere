@@ -19,7 +19,7 @@ import {
   updateNotesAction,
   verifyLocationAction,
 } from './actions/attendance';
-import { loginAction, logoutAction, verifyKioskExitAction } from './actions/auth';
+import { changePasswordAction, loginAction, logoutAction, verifyKioskExitAction } from './actions/auth';
 import {
   carryOverClassesAction,
   carryOverPicketSchedulesAction,
@@ -112,6 +112,26 @@ interface RateBucket {
 
 const loginBuckets = new Map<string, RateBucket>();
 const scanBuckets = new Map<string, RateBucket>();
+const kioskExitBuckets = new Map<string, RateBucket>();
+
+/** Endpoint yang tetap boleh diakses saat akun wajib mengganti kata sandi lebih dulu. */
+const ALLOWED_WHEN_PASSWORD_CHANGE = new Set<string>([
+  '/ganti-password',
+  '/account/change-password',
+  '/session',
+  '/logout',
+  '/login',
+  '/app-release',
+  '/app-release/ack',
+  '/school-logo',
+  '/up',
+]);
+
+function isAllowedDuringForcedPasswordChange(pathname: string): boolean {
+  const normalized = pathname.startsWith('/api/') ? pathname.slice(4) || '/' : pathname;
+  if (ALLOWED_WHEN_PASSWORD_CHANGE.has(normalized)) return true;
+  return normalized.startsWith('/photos/');
+}
 
 function pruneBuckets(map: Map<string, RateBucket>, now: number): void {
   if (map.size < 2000) return;
@@ -231,6 +251,11 @@ app.use('*', async (c, next) => {
   const ctx = await ctxFor(c);
   c.set('ctx', ctx);
 
+  // Akun dengan kredensial awal wajib mengganti kata sandi sebelum mengakses fitur lain.
+  if (ctx.user?.must_change_password && !isAllowedDuringForcedPasswordChange(pathname)) {
+    throw new HttpError(403, 'Anda harus mengganti kata sandi terlebih dahulu sebelum melanjutkan.');
+  }
+
   if (!isRead && method !== 'OPTIONS') {
     verifyCsrf(ctx);
 
@@ -254,6 +279,14 @@ app.use('*', async (c, next) => {
       const wait = hitRateLimit(scanBuckets, key, 30, 60_000);
       if (wait !== null) {
         throw new HttpError(429, `Terlalu banyak permintaan verifikasi lokasi. Coba lagi dalam ${wait} detik.`);
+      }
+    }
+
+    if (pathname === '/kiosk/verify-exit' && method === 'POST') {
+      const key = ctx.user ? `user:${ctx.user.id}` : `ip:${clientIp(ctx.req)}`;
+      const wait = hitRateLimit(kioskExitBuckets, key, 5, 60_000);
+      if (wait !== null) {
+        throw new HttpError(429, `Terlalu banyak percobaan PIN. Coba lagi dalam ${wait} detik.`);
       }
     }
   }
@@ -424,6 +457,7 @@ app.post('/api/logout', async (c) => {
 });
 
 app.post('/kiosk/verify-exit', (c) => verifyKioskExitAction(c.get('ctx')));
+app.post('/account/change-password', (c) => changePasswordAction(c.get('ctx')));
 
 app.get('/api/attendance/today', (c) => todayAttendanceAction(c.get('ctx')));
 app.get('/api/teachers/:id/password', async (c) => {

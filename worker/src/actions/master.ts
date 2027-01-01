@@ -79,7 +79,7 @@ export async function updateSchoolSettingAction(ctx: Ctx): Promise<Response> {
   if (
     has(data, 'section') &&
     section !== '' &&
-    !['profile', 'operational', 'location', 'recaptcha', 'curriculum'].includes(section)
+    !['profile', 'operational', 'location', 'recaptcha', 'curriculum', 'scan_notifications'].includes(section)
   ) {
     errors.section = 'Bagian pengaturan tidak valid.';
   }
@@ -199,29 +199,61 @@ export async function updateSchoolSettingAction(ctx: Ctx): Promise<Response> {
     else if (cur.length > 100) errors.active_curriculum = 'Nama kurikulum maksimal 100 karakter.';
     else updates.active_curriculum = cur;
   }
-
-  const nextLocEnabled = has(updates, 'picket_location_enabled')
-    ? Boolean(updates.picket_location_enabled)
-    : Boolean(setting.picket_location_enabled);
-  const nextLat = has(updates, 'location_latitude') ? updates.location_latitude : setting.location_latitude;
-  const nextLng = has(updates, 'location_longitude') ? updates.location_longitude : setting.location_longitude;
-  if (nextLocEnabled && (nextLat === null || nextLat === undefined || nextLng === null || nextLng === undefined)) {
-    errors.location_latitude =
-      'Koordinat lintang dan bujur madrasah wajib diisi saat validasi lokasi Petugas Piket diaktifkan.';
+  if (has(data, 'scan_sound_enabled')) {
+    updates.scan_sound_enabled = boolOr(data.scan_sound_enabled, false);
+  }
+  if (has(data, 'scan_voice_enabled')) {
+    updates.scan_voice_enabled = boolOr(data.scan_voice_enabled, false);
+  }
+  if (has(data, 'scan_notify_success')) {
+    updates.scan_notify_success = boolOr(data.scan_notify_success, false);
+  }
+  if (has(data, 'scan_notify_error')) {
+    updates.scan_notify_error = boolOr(data.scan_notify_error, false);
+  }
+  if (has(data, 'scan_notify_browser')) {
+    updates.scan_notify_browser = boolOr(data.scan_notify_browser, false);
   }
 
-  const nextRecaptchaEnabled = has(updates, 'recaptcha_enabled')
-    ? Boolean(updates.recaptcha_enabled)
-    : Boolean(setting.recaptcha_enabled);
-  const nextSiteKey = has(updates, 'recaptcha_site_key')
-    ? (updates.recaptcha_site_key as string | null)
-    : (setting.recaptcha_site_key ?? null);
-  const nextSecretKey = has(updates, 'recaptcha_secret_key')
-    ? (updates.recaptcha_secret_key as string | null)
-    : (setting.recaptcha_secret_key ?? null);
-  if (nextRecaptchaEnabled) {
-    if (!nextSiteKey) errors.recaptcha_site_key = 'Site Key Turnstile wajib diisi saat Turnstile diaktifkan.';
-    if (!nextSecretKey) errors.recaptcha_secret_key = 'Secret Key Turnstile wajib diisi saat Turnstile diaktifkan.';
+  const checkingLocation =
+    section === 'location' ||
+    (section === '' &&
+      (has(updates, 'picket_location_enabled') ||
+        has(updates, 'location_latitude') ||
+        has(updates, 'location_longitude') ||
+        has(updates, 'location_radius_meters')));
+  if (checkingLocation) {
+    const nextLocEnabled = has(updates, 'picket_location_enabled')
+      ? Boolean(updates.picket_location_enabled)
+      : Boolean(setting.picket_location_enabled);
+    const nextLat = has(updates, 'location_latitude') ? updates.location_latitude : setting.location_latitude;
+    const nextLng = has(updates, 'location_longitude') ? updates.location_longitude : setting.location_longitude;
+    if (nextLocEnabled && (nextLat === null || nextLat === undefined || nextLng === null || nextLng === undefined)) {
+      errors.location_latitude =
+        'Koordinat lintang dan bujur madrasah wajib diisi saat validasi lokasi Petugas Piket diaktifkan.';
+    }
+  }
+
+  const checkingRecaptcha =
+    section === 'recaptcha' ||
+    (section === '' &&
+      (has(updates, 'recaptcha_enabled') ||
+        has(updates, 'recaptcha_site_key') ||
+        has(updates, 'recaptcha_secret_key')));
+  if (checkingRecaptcha) {
+    const nextRecaptchaEnabled = has(updates, 'recaptcha_enabled')
+      ? Boolean(updates.recaptcha_enabled)
+      : Boolean(setting.recaptcha_enabled);
+    const nextSiteKey = has(updates, 'recaptcha_site_key')
+      ? (updates.recaptcha_site_key as string | null)
+      : (setting.recaptcha_site_key ?? null);
+    const nextSecretKey = has(updates, 'recaptcha_secret_key')
+      ? (updates.recaptcha_secret_key as string | null)
+      : (setting.recaptcha_secret_key ?? null);
+    if (nextRecaptchaEnabled) {
+      if (!nextSiteKey) errors.recaptcha_site_key = 'Site Key Turnstile wajib diisi saat Turnstile diaktifkan.';
+      if (!nextSecretKey) errors.recaptcha_secret_key = 'Secret Key Turnstile wajib diisi saat Turnstile diaktifkan.';
+    }
   }
 
   if (Object.keys(errors).length > 0) failure(errors);
@@ -232,13 +264,25 @@ export async function updateSchoolSettingAction(ctx: Ctx): Promise<Response> {
       .update({ ...updates, updated_at: NOW() })
       .eq('id', setting.id);
     if (error) {
-      if (
-        has(updates, 'active_curriculum') &&
-        (error.code === '42703' || /active_curriculum/i.test(error.message))
-      ) {
+      const missingColumn =
+        error.code === '42703' || error.code === 'PGRST204' || /schema cache|column.*does not exist/i.test(error.message);
+      if (has(updates, 'active_curriculum') && missingColumn) {
         return flashError(
           ctx,
           'Kolom active_curriculum belum ada di database. Jalankan: ALTER TABLE public.school_settings ADD COLUMN IF NOT EXISTS active_curriculum varchar(100);',
+        );
+      }
+      if (
+        (has(updates, 'scan_sound_enabled') ||
+          has(updates, 'scan_voice_enabled') ||
+          has(updates, 'scan_notify_success') ||
+          has(updates, 'scan_notify_error') ||
+          has(updates, 'scan_notify_browser')) &&
+        missingColumn
+      ) {
+        return flashError(
+          ctx,
+          'Kolom notifikasi scan QR belum ada di database. Jalankan ulang database/schema.sql (atau ALTER TABLE public.school_settings untuk kolom scan_*).',
         );
       }
       throw new Error(error.message);
@@ -256,7 +300,9 @@ export async function updateSchoolSettingAction(ctx: Ctx): Promise<Response> {
             ? 'Pengaturan Cloudflare Turnstile berhasil diperbarui.'
             : section === 'curriculum' && typeof updates.active_curriculum === 'string'
               ? `Kurikulum aktif berhasil diubah ke ${updates.active_curriculum}.`
-              : 'Pengaturan madrasah berhasil diperbarui.';
+              : section === 'scan_notifications'
+                ? 'Pengaturan notifikasi scan QR berhasil diperbarui.'
+                : 'Pengaturan madrasah berhasil diperbarui.';
   return flashSuccess(ctx, message);
 }
 
@@ -441,7 +487,10 @@ export async function updateUserAction(ctx: Ctx, userId: number): Promise<Respon
     photo_path: nextPhotoPath,
     updated_at: NOW(),
   };
-  if (input.password !== '') payload.password_hash = await hashSecret(input.password);
+  if (input.password !== '') {
+    payload.password_hash = await hashSecret(input.password);
+    payload.must_change_password = false;
+  }
   if (input.kioskPin !== '') payload.kiosk_pin_hash = await hashSecret(input.kioskPin);
 
   const { error } = await ctx.db.from('users').update(payload).eq('id', target.id);
@@ -866,6 +915,7 @@ export async function resetTeacherPasswordAction(ctx: Ctx, teacherId: number): P
     .from('users')
     .update({
       password_hash: await hashSecret(password),
+      must_change_password: false,
       updated_at: NOW(),
     })
     .eq('id', account.id);

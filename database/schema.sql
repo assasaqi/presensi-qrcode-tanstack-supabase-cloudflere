@@ -39,6 +39,11 @@ create table if not exists public.school_settings (
   recaptcha_enabled boolean not null default false,
   recaptcha_site_key varchar(255),
   recaptcha_secret_key text,
+  scan_sound_enabled boolean not null default true,
+  scan_voice_enabled boolean not null default true,
+  scan_notify_success boolean not null default true,
+  scan_notify_error boolean not null default true,
+  scan_notify_browser boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -51,6 +56,11 @@ alter table public.school_settings add column if not exists recaptcha_enabled bo
 alter table public.school_settings add column if not exists recaptcha_site_key varchar(255);
 alter table public.school_settings add column if not exists recaptcha_secret_key text;
 alter table public.school_settings add column if not exists active_curriculum varchar(100);
+alter table public.school_settings add column if not exists scan_sound_enabled boolean not null default true;
+alter table public.school_settings add column if not exists scan_voice_enabled boolean not null default true;
+alter table public.school_settings add column if not exists scan_notify_success boolean not null default true;
+alter table public.school_settings add column if not exists scan_notify_error boolean not null default true;
+alter table public.school_settings add column if not exists scan_notify_browser boolean not null default false;
 
 -- ---------------------------------------------------------------------
 -- Tahun ajaran
@@ -100,10 +110,12 @@ create table if not exists public.users (
   photo_path text,
   kiosk_pin_hash text,
   is_active boolean not null default true,
+  must_change_password boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 alter table public.users add column if not exists photo_path text;
+alter table public.users add column if not exists must_change_password boolean not null default false;
 alter table public.users drop constraint if exists users_role_check;
 alter table public.users add constraint users_role_check
   check (role in ('admin', 'piket', 'wali_kelas', 'guru', 'kepala_madrasah'));

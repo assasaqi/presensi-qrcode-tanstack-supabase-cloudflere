@@ -2,15 +2,15 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.12.0',
-  releasedAt: '30 Desember 2026',
+  version: '2.13.0',
+  releasedAt: '1 Januari 2027',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Penambahan menu Data Mapel (/subjects) di bawah Data Master serta fitur Kurikulum Aktif yang otomatis menyaring mata pelajaran pada Jadwal Mengajar dan Buat Otomatis',
-    'Perapian Rekap Jadwal Mengajar (singkatan mapel/jabatan, kartu kelas ringkas, warna unik per guru) dengan cetak PDF matriks 1 lembar A4 Landscape (Nama Guru — Mapel · Kelas)',
-    'Penyeragaman kartu berwarna per guru pada Jadwal Mengajar dan Jadwal Piket (tanpa penomoran) serta dropdown Kelompok/Jurusan pada form Data Mapel',
-    'Penambahan dropdown jumlah baris per halaman (10, 25, 50, 100 dengan default 25) pada seluruh tabel data',
+    'Pengaturan Notifikasi Scan QR (beep, suara panggilan perempuan berbahasa Indonesia, notifikasi berhasil/gagal, dan notifikasi desktop browser) dengan saklar yang tersimpan otomatis',
+    'Notifikasi scan hanya menyebut nama tanpa jabatan atau kelas, serta judul contoh "Scan Gagal"',
+    'Desain saklar On/Off dan Aktif/Nonaktif baru diterapkan di seluruh halaman tanpa teks status di samping saklar',
+    'Keamanan diperkuat: kredensial awal acak, wajib ganti kata sandi saat login pertama, dan pembatasan percobaan PIN kiosk',
   ],
 } as const;
 

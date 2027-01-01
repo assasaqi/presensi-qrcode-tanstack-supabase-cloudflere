@@ -17,6 +17,7 @@ function getSynth(): SpeechSynthesis | null {
 }
 
 const FEMALE_VOICE_HINTS = [
+  // Voice perempuan Bahasa Indonesia (Chrome, Edge, Windows, Android, iOS/macOS)
   'gadis',
   'damayanti',
   'siti',
@@ -24,36 +25,158 @@ const FEMALE_VOICE_HINTS = [
   'indah',
   'ratih',
   'google bahasa indonesia',
+  // Penanda gender umum
   'female',
   'wanita',
   'perempuan',
+  // Voice perempuan lintas bahasa sebagai cadangan
+  'zira',
+  'aria',
+  'jenny',
+  'samantha',
+  'victoria',
+  'karen',
+  'moira',
+  'tessa',
+  'fiona',
+  'serena',
+  'allison',
+  'ava',
+  'emma',
+  'michelle',
+  'salli',
+  'joanna',
+  'kendra',
+  'kimberly',
+  'ivy',
+  'hazel',
+  'heera',
+  'susan',
+  'linda',
+  'eva',
+  'clara',
+  'natasha',
+  'sonia',
+  'libby',
+  'maisie',
+  'google us english',
 ];
 
-const MALE_VOICE_HINTS = ['andika', 'ardi', 'arif', 'male', 'pria', 'laki'];
+const MALE_VOICE_HINTS = [
+  'andika',
+  'ardi',
+  'arif',
+  'male',
+  'pria',
+  'laki',
+  'david',
+  'mark',
+  'guy',
+  'daniel',
+  'alex',
+  'fred',
+  'tom',
+  'ravi',
+  'george',
+  'james',
+  'ryan',
+  'christopher',
+  'eric',
+  'roger',
+  'steffan',
+  'brian',
+  'matthew',
+  'joey',
+  'justin',
+  'richard',
+  'rishi',
+  'prabhat',
+  'madhur',
+  'hemant',
+  'kunal',
+];
 
-function scoreIndonesianVoice(voice: SpeechSynthesisVoice): number {
-  const label = `${voice.name} ${voice.voiceURI}`.toLowerCase();
+/** Cocokkan kata/frasa utuh agar "male" tidak ikut cocok pada "female". */
+function labelHasHint(label: string, hint: string): boolean {
+  let start = 0;
+  while (start <= label.length) {
+    const idx = label.indexOf(hint, start);
+    if (idx === -1) return false;
+    const before = idx === 0 ? '' : label[idx - 1];
+    const after = label[idx + hint.length] ?? '';
+    const wordChar = (ch: string) => /[a-z0-9]/.test(ch);
+    if (!(before && wordChar(before)) && !(after && wordChar(after))) return true;
+    start = idx + 1;
+  }
+  return false;
+}
+
+function voiceLabel(voice: SpeechSynthesisVoice): string {
+  return `${voice.name} ${voice.voiceURI}`.toLowerCase();
+}
+
+function isIndonesianVoice(voice: SpeechSynthesisVoice): boolean {
+  const lang = voice.lang?.toLowerCase() ?? '';
+  const label = voiceLabel(voice);
+  return (
+    lang === 'id' ||
+    lang.startsWith('id-') ||
+    lang.startsWith('id_') ||
+    labelHasHint(label, 'indonesia') ||
+    labelHasHint(label, 'bahasa indonesia')
+  );
+}
+
+export function isFemaleVoice(voice: SpeechSynthesisVoice): boolean {
+  const label = voiceLabel(voice);
+  return FEMALE_VOICE_HINTS.some((hint) => labelHasHint(label, hint));
+}
+
+function isMaleVoice(voice: SpeechSynthesisVoice): boolean {
+  if (isFemaleVoice(voice)) return false;
+  const label = voiceLabel(voice);
+  return MALE_VOICE_HINTS.some((hint) => labelHasHint(label, hint));
+}
+
+function scoreScanVoice(voice: SpeechSynthesisVoice): number {
+  const label = voiceLabel(voice);
+  const indonesian = isIndonesianVoice(voice);
+  const female = isFemaleVoice(voice);
+  const male = isMaleVoice(voice);
   let score = 0;
-  if (voice.lang?.toLowerCase() === 'id-id') score += 20;
-  if (FEMALE_VOICE_HINTS.some((hint) => label.includes(hint))) score += 40;
-  if (MALE_VOICE_HINTS.some((hint) => label.includes(hint))) score -= 120;
+  if (indonesian) {
+    // Voice Bahasa Indonesia selalu diutamakan; di dalamnya utamakan perempuan.
+    // Urutan: Indonesia perempuan > Indonesia (netral) > Indonesia laki-laki.
+    score += 10000;
+    if (female) score += 4000;
+    else if (male) score -= 1000;
+  } else {
+    if (female) score += 2000;
+    else if (male) score -= 1000;
+  }
   if (label.includes('natural') || label.includes('neural')) score += 25;
   if (voice.localService) score += 5;
+  if (voice.default) score += 1;
   return score;
 }
 
-function pickIndonesianVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | null {
-  let voices: SpeechSynthesisVoice[] = [];
-  try {
-    voices = synth.getVoices();
-  } catch {
-    return null;
+/**
+ * Pilih voice perempuan berbahasa Indonesia untuk pengumuman scan.
+ * Urutan prioritas: perempuan Indonesia > voice Indonesia netral > laki-laki Indonesia
+ * > perempuan bahasa lain (hanya bila perangkat tidak punya voice Indonesia sama sekali).
+ */
+export function pickScanVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+  if (!voices || voices.length === 0) return null;
+  let best: SpeechSynthesisVoice | null = null;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const voice of voices) {
+    const score = scoreScanVoice(voice);
+    if (score > bestScore) {
+      best = voice;
+      bestScore = score;
+    }
   }
-  const indonesianVoices = voices.filter((voice) => voice.lang?.toLowerCase().startsWith('id'));
-  if (indonesianVoices.length === 0) return null;
-  return indonesianVoices.reduce((best, current) =>
-    scoreIndonesianVoice(current) > scoreIndonesianVoice(best) ? current : best,
-  );
+  return best;
 }
 
 export function primeScanSpeech(): void {
@@ -94,6 +217,17 @@ export function unlockScanSpeech(): void {
     primer.lang = 'id-ID';
     primer.volume = 0;
     primer.rate = 1;
+    let primeVoices: SpeechSynthesisVoice[] = [];
+    try {
+      primeVoices = synth.getVoices();
+    } catch {
+      primeVoices = [];
+    }
+    const primeVoice = pickScanVoice(primeVoices);
+    if (primeVoice) {
+      primer.voice = primeVoice;
+      primer.lang = primeVoice.lang;
+    }
     activeUtterance = primer;
     primer.onend = () => {
       if (activeUtterance === primer) activeUtterance = null;
@@ -200,13 +334,6 @@ function friendlyContent(result: ScanEvaluation): { title: string; detail: strin
   }
 }
 
-function extractStudentClassSpeech(result: ScanEvaluation): string {
-  if (result.entityType !== 'student') return '';
-  const match = (result.entityRoleLabel ?? '').match(/^Siswa\s*·\s*(.+)$/i);
-  const className = match?.[1]?.trim() ?? '';
-  return className !== '' ? `kelas ${className}` : '';
-}
-
 function withIdentityInserted(title: string, identity: string): string {
   if (!identity) return title;
   if (title.startsWith('Maaf, ')) {
@@ -219,9 +346,8 @@ export function buildScanNotification(result: ScanEvaluation): ScanNotification 
   const content = friendlyContent(result);
   const title = ensurePeriod(content.title);
   const detail = content.detail ? ensurePeriod(content.detail) : '';
+  // Notifikasi hanya menyebut nama; jabatan dan kelas tidak diikutkan.
   const name = result.entityName?.trim() ?? '';
-  const classSpeech = extractStudentClassSpeech(result);
-  const spokenIdentity = [name, classSpeech].filter(Boolean).join(', ');
 
   let speech = '';
   if (result.code === 'NO_TEACHING_SCHEDULE') {
@@ -230,9 +356,9 @@ export function buildScanNotification(result: ScanEvaluation): ScanNotification 
       : 'Maaf, guru tidak ada jadwal mengajar hari ini. Presensi tidak dapat dicatat.';
   } else if (result.ok) {
     const titleWithoutPeriod = title.replace(/[.!?]$/, '');
-    speech = ensurePeriod([titleWithoutPeriod, name, classSpeech].filter(Boolean).join(', '));
+    speech = ensurePeriod([titleWithoutPeriod, name].filter(Boolean).join(', '));
   } else {
-    const spokenTitle = withIdentityInserted(title, spokenIdentity);
+    const spokenTitle = withIdentityInserted(title, name);
     speech = [spokenTitle, detail].filter(Boolean).join(' ');
   }
 
@@ -279,11 +405,23 @@ export function speakScanFeedback(result: ScanEvaluation, muted: boolean): void 
       utterance.rate = 0.95;
       utterance.pitch = 1.04;
       utterance.volume = 1;
-      const voice = pickIndonesianVoice(synth);
+      let voices: SpeechSynthesisVoice[] = [];
+      try {
+        voices = synth.getVoices();
+      } catch {
+        voices = [];
+      }
+      const voice = pickScanVoice(voices);
       if (voice) {
         utterance.voice = voice;
-        utterance.lang = voice.lang;
+        // Pertahankan bahasa Indonesia agar pengucapan teks tetap sesuai
+        // walaupun voice cadangan berasal dari bahasa lain.
+        utterance.lang = isIndonesianVoice(voice) ? voice.lang : 'id-ID';
       }
+      // Bila voice perempuan tidak terdeteksi (mis. perangkat hanya punya voice
+      // laki-laki atau daftar voice belum tersedia), naikkan pitch agar terdengar
+      // lebih lembut dan mendekati suara perempuan.
+      if (!voice || !isFemaleVoice(voice)) utterance.pitch = 1.25;
       // Keep module-level reference so iOS Safari does not GC the utterance mid-speech.
       activeUtterance = utterance;
       utterance.onend = () => {

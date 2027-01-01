@@ -3,7 +3,6 @@ import {
   ArrowsClockwise,
   CaretLeft,
   CaretRight,
-  CheckCircle,
   ClockCounterClockwise,
   DownloadSimple,
   Eye,
@@ -12,7 +11,6 @@ import {
   PencilSimple,
   Plus,
   Printer,
-  Prohibit,
   Trash,
   UploadSimple,
   User,
@@ -26,6 +24,7 @@ import { PhotoUploadField } from '../components/PhotoUploadField';
 import { QrCodeImage } from '../components/QrCodeImage';
 import { RowActionMenu } from '../components/RowActionMenu';
 import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
+import { StatusSwitch } from '../components/ToggleSwitch';
 import { apiRequest } from '../lib/api';
 import { Head, useAppForm as useForm, useAppNavigation, usePage } from '../lib/navigation';
 import { downloadQrCardImage } from '../services/qrCardCanvas';
@@ -949,9 +948,22 @@ export default function MasterDataPage() {
                         <td className="col-num-center">{s.gender}</td>
                         <td>{classMap.get(s.classId)?.name ?? '-'}</td>
                         <td>
-                          <span className={`status-text ${s.isActive ? 'is-ok' : 'is-err'}`}>
-                            {s.isActive ? 'Aktif' : 'Nonaktif'}
-                          </span>
+                          <StatusSwitch
+                            checked={s.isActive}
+                            ariaLabel={`Status siswa ${s.name}`}
+                            title={s.isActive ? `Nonaktifkan ${s.name}` : `Aktifkan ${s.name}`}
+                            onChange={(next) =>
+                              setConfirmState({
+                                title: next ? 'Aktifkan Siswa' : 'Nonaktifkan Siswa',
+                                message: next
+                                  ? `Aktifkan kembali ${s.name} agar dapat melakukan presensi QR?`
+                                  : `Nonaktifkan ${s.name}? Siswa tidak dapat memindai QR dan akan dilewati pada Generate Alpa harian.`,
+                                confirmLabel: next ? 'Aktifkan' : 'Nonaktifkan',
+                                danger: !next,
+                                onConfirm: () => void mutate('POST', `/students/${s.id}/toggle-active`, {}),
+                              })
+                            }
+                          />
                         </td>
                         <td className="col-num-right" style={{ whiteSpace: 'nowrap' }}>
                           <RowActionMenu
@@ -963,26 +975,6 @@ export default function MasterDataPage() {
                                 iconOnly: true,
                                 icon: <PencilSimple size={14} aria-hidden="true" />,
                                 onClick: () => openStudentEdit(s),
-                              },
-                              {
-                                key: 'toggle',
-                                label: s.isActive ? 'Nonaktifkan' : 'Aktifkan',
-                                iconOnly: true,
-                                icon: s.isActive ? (
-                                  <Prohibit size={14} aria-hidden="true" />
-                                ) : (
-                                  <CheckCircle size={14} aria-hidden="true" />
-                                ),
-                                onClick: () =>
-                                  setConfirmState({
-                                    title: s.isActive ? 'Nonaktifkan Siswa' : 'Aktifkan Siswa',
-                                    message: s.isActive
-                                      ? `Nonaktifkan ${s.name}? Siswa tidak dapat memindai QR dan akan dilewati pada Generate Alpa harian.`
-                                      : `Aktifkan kembali ${s.name} agar dapat melakukan presensi QR?`,
-                                    confirmLabel: s.isActive ? 'Nonaktifkan' : 'Aktifkan',
-                                    danger: s.isActive,
-                                    onConfirm: () => void mutate('POST', `/students/${s.id}/toggle-active`, {}),
-                                  }),
                               },
                               {
                                 key: 'delete',
@@ -1157,9 +1149,30 @@ export default function MasterDataPage() {
                           </td>
                         )}
                         <td>
-                          <span className={`status-text ${t.isActive ? 'is-ok' : 'is-err'}`}>
-                            {t.isActive ? 'Aktif' : 'Nonaktif'}
-                          </span>
+                          <StatusSwitch
+                            checked={t.isActive}
+                            disabled={isWakaOnly}
+                            ariaLabel={`Status guru ${t.name}`}
+                            title={
+                              isWakaOnly
+                                ? undefined
+                                : t.isActive
+                                  ? `Nonaktifkan ${t.name}`
+                                  : `Aktifkan ${t.name}`
+                            }
+                            onChange={(next) => {
+                              if (isWakaOnly) return;
+                              setConfirmState({
+                                title: next ? 'Aktifkan Guru' : 'Nonaktifkan Guru',
+                                message: next
+                                  ? `Aktifkan kembali ${t.name} agar dapat melakukan presensi QR?`
+                                  : `Nonaktifkan ${t.name}? Kartu QR tidak dapat dipindai sampai diaktifkan kembali.`,
+                                confirmLabel: next ? 'Aktifkan' : 'Nonaktifkan',
+                                danger: !next,
+                                onConfirm: () => void mutate('POST', `/teachers/${t.id}/toggle-active`, {}),
+                              });
+                            }}
+                          />
                         </td>
                         <td className="col-num-right" style={{ whiteSpace: 'nowrap' }}>
                           <RowActionMenu
@@ -1198,26 +1211,6 @@ export default function MasterDataPage() {
                                 : []),
                               ...(!isWakaOnly
                                 ? [
-                                    {
-                                      key: 'toggle',
-                                      label: t.isActive ? 'Nonaktifkan' : 'Aktifkan',
-                                      iconOnly: true,
-                                      icon: t.isActive ? (
-                                        <Prohibit size={14} aria-hidden="true" />
-                                      ) : (
-                                        <CheckCircle size={14} aria-hidden="true" />
-                                      ),
-                                      onClick: () =>
-                                        setConfirmState({
-                                          title: t.isActive ? 'Nonaktifkan Guru' : 'Aktifkan Guru',
-                                          message: t.isActive
-                                            ? `Nonaktifkan ${t.name}? Kartu QR tidak dapat dipindai sampai diaktifkan kembali.`
-                                            : `Aktifkan kembali ${t.name} agar dapat melakukan presensi QR?`,
-                                          confirmLabel: t.isActive ? 'Nonaktifkan' : 'Aktifkan',
-                                          danger: t.isActive,
-                                          onConfirm: () => void mutate('POST', `/teachers/${t.id}/toggle-active`, {}),
-                                        }),
-                                    },
                                     {
                                       key: 'delete',
                                       label: 'Hapus',

@@ -248,5 +248,10 @@ export function serializeSchoolSetting(s: SchoolSettingRow) {
     hasRecaptchaSecret: hasSecret,
     recaptchaActive: recaptchaEnabled && siteKey !== '' && hasSecret,
     activeCurriculum: (s.active_curriculum ?? '').trim() || null,
+    scanSoundEnabled: s.scan_sound_enabled !== false,
+    scanVoiceEnabled: s.scan_voice_enabled !== false,
+    scanNotifySuccess: s.scan_notify_success !== false,
+    scanNotifyError: s.scan_notify_error !== false,
+    scanNotifyBrowser: Boolean(s.scan_notify_browser),
   };
 }

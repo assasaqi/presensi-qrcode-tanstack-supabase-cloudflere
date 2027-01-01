@@ -32,6 +32,8 @@ values ('school-logos', 'school-logos', false)
 on conflict (id) do nothing;
 
 -- 3. Seed pengaturan sekolah & aturan jam default (idempotent)
+alter table public.school_settings add column if not exists active_curriculum varchar(100);
+
 insert into public.school_settings
   (name, npsn, address, principal_name, principal_nip, timezone, operational_days, scan_cooldown_minutes)
 select 'Sekolah PresensiQR', '', '', '', null, 'Asia/Jakarta', '[1,2,3,4,5]'::jsonb, 5
