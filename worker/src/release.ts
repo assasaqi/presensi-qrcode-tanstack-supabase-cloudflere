@@ -2,15 +2,14 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.14.0',
+  version: '2.15.0',
   releasedAt: '2 Januari 2027',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Daftar Kehadiran Hari Ini (Pemindai QR) dan Aktivitas Hari Ini (Dashboard) diseragamkan menjadi list satu baris per data di desktop, tablet, dan mobile dengan nama 1 baris rapi',
-    'Menu Kalender kini memiliki submenu Agenda terpisah (/calendar?agenda=1) serta tampilan tombol tahun lebih bersih',
-    'Tab Pengaturan kini dilengkapi ikon di atas label, dan tombol aksi halaman diseragamkan menjadi ikon besar di atas dengan label kecil di bawah',
-    'Filter toolbar lebih proporsional dan label kurikulum tampil lebih ringkas tanpa teks singkatan',
+    'Toolbar filter di mode mobile kini proporsional berdampingan sesuai lebar isi pada seluruh halaman',
+    'Ukuran font placeholder pada kolom pencarian dan input diperkecil agar selaras dengan dropdown filter tanpa memicu auto-zoom iOS',
+    'Efek fade/blur pada tepi deretan tombol dan tab yang dapat digulir dihapus di seluruh halaman',
   ],
 } as const;
 

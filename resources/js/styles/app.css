@@ -1,17 +1,5 @@
 ﻿@layer reset, base, theme, components, utilities;
 
-@property --fade-start {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --fade-end {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
 @layer reset {
   :where(*, *::before, *::after) {
     box-sizing: border-box;
@@ -295,45 +283,6 @@
   .panel-table-actions.topbar-page-actions > :first-child,
   .panel-table-actions.topbar-page-actions > :last-child {
     margin-inline: 0;
-  }
-
-  :is(.panel-table-actions, .tablist, .schedule-toolbar-actions, .calendar-page-toolbar-actions, .kiosk-topbar-actions, .panel-table-head:has(> .panel-table-filters), .schedule-toolbar) {
-    --fade-size: 2rem;
-    --fade-dir: right;
-    --fade-start: 0px;
-    --fade-end: 0px;
-    --fade-start-color: #000;
-    --fade-end-color: #000;
-    scroll-padding-inline: var(--fade-size);
-    -webkit-mask-image: linear-gradient(
-      to var(--fade-dir),
-      var(--fade-start-color),
-      #000 var(--fade-start),
-      #000 calc(100% - var(--fade-end)),
-      var(--fade-end-color)
-    );
-    mask-image: linear-gradient(
-      to var(--fade-dir),
-      var(--fade-start-color),
-      #000 var(--fade-start),
-      #000 calc(100% - var(--fade-end)),
-      var(--fade-end-color)
-    );
-    transition: --fade-start 160ms ease, --fade-end 160ms ease;
-  }
-
-  :is(.panel-table-actions, .tablist, .schedule-toolbar-actions, .calendar-page-toolbar-actions, .kiosk-topbar-actions, .panel-table-head:has(> .panel-table-filters), .schedule-toolbar):dir(rtl) {
-    --fade-dir: left;
-  }
-
-  :is(.panel-table-actions, .tablist, .schedule-toolbar-actions, .calendar-page-toolbar-actions, .kiosk-topbar-actions, .panel-table-head:has(> .panel-table-filters), .schedule-toolbar)[data-more-start='true'] {
-    --fade-start: var(--fade-size);
-    --fade-start-color: transparent;
-  }
-
-  :is(.panel-table-actions, .tablist, .schedule-toolbar-actions, .calendar-page-toolbar-actions, .kiosk-topbar-actions, .panel-table-head:has(> .panel-table-filters), .schedule-toolbar)[data-more-end='true'] {
-    --fade-end: var(--fade-size);
-    --fade-end-color: transparent;
   }
 
   .panel-table-actions.topbar-page-actions::-webkit-scrollbar {
@@ -1414,8 +1363,6 @@
       flex: 0 0 auto;
       max-inline-size: none;
       overflow-x: visible;
-      -webkit-mask-image: none;
-      mask-image: none;
       padding-block: 0;
     }
   }
@@ -2731,6 +2678,15 @@
     font-size: 0.78rem;
   }
 
+  .control-input::placeholder {
+    font-size: 0.78rem;
+  }
+
+  search .control-input::placeholder,
+  input[type='search'].control-input::placeholder {
+    font-size: 0.76rem;
+  }
+
   .control-input[readonly] {
     background-color: var(--bg-subtle);
     color: var(--ink-secondary);
@@ -3510,8 +3466,9 @@
     }
 
     .audit-log-search {
-      flex: 1 1 100%;
-      inline-size: 100%;
+      flex: 1 1 10rem;
+      inline-size: auto;
+      min-inline-size: 9rem;
       max-inline-size: none;
       margin-inline-start: 0;
     }
@@ -6907,18 +6864,12 @@
   }
 
   @media (max-width: 40em) {
-    .panel-table-head:has(> .panel-table-filters),
-    .schedule-toolbar {
-      -webkit-mask-image: none;
-      mask-image: none;
-    }
-
     .panel-table-filters {
       flex: 1 1 100%;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.55rem;
-      align-items: end;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
     }
 
     .panel-table-filters .field,
@@ -6926,11 +6877,26 @@
     .panel-table-filters .filter-select-class,
     .panel-table-filters .filter-input-period,
     .panel-table-filters .filter-select-year,
-    .panel-table-filters .filter-search {
-      inline-size: 100%;
-      max-inline-size: none;
+    .panel-table-filters .table-page-size-field {
+      flex: 0 0 auto;
+      inline-size: auto;
+      max-inline-size: 100%;
       min-inline-size: 0;
-      flex: initial;
+      margin-inline-start: 0;
+    }
+
+    .panel-table-filters :is(.filter-select-target, .filter-select-class, .filter-select-year, .table-page-size-field) select.control-input,
+    .panel-table-filters .filter-input-period .picker-trigger.control-input {
+      inline-size: auto;
+      max-inline-size: 100%;
+      min-inline-size: 0;
+    }
+
+    .panel-table-filters .filter-search {
+      flex: 1 1 10.5rem;
+      inline-size: auto;
+      max-inline-size: none;
+      min-inline-size: 9.5rem;
       margin-inline-start: 0;
     }
 
@@ -8985,14 +8951,15 @@
   }
 
   .subject-curriculum-field {
-    flex: 1 1 100%;
-    inline-size: 100%;
-    max-inline-size: none;
+    flex: 0 1 auto;
+    inline-size: auto;
+    max-inline-size: 100%;
     min-inline-size: 0;
   }
 
   .subject-curriculum-field select.control-input {
-    inline-size: 100%;
+    inline-size: auto;
+    max-inline-size: 100%;
     min-inline-size: 0;
   }
 
