@@ -1,5 +1,7 @@
 import {
   Bell,
+  BookOpen,
+  Buildings,
   CheckCircle,
   Clock,
   ImageSquare,
@@ -174,13 +176,17 @@ const TAB_ROUTES: Record<SettingsTab, string> = {
   security: '/settings/security',
 };
 
-const SETTINGS_TABS: readonly { id: SettingsTab; label: string }[] = [
-  { id: 'school', label: 'Profil Madrasah' },
-  { id: 'operational', label: 'Operasional' },
-  { id: 'subjects', label: 'Mata Pelajaran' },
-  { id: 'users', label: 'Akun & PIN Pemindai QR' },
-  { id: 'notifications', label: 'Notifikasi Scan QR' },
-  { id: 'security', label: 'Keamanan & Lokasi' },
+const SETTINGS_TABS: readonly {
+  id: SettingsTab;
+  label: string;
+  icon: typeof Buildings;
+}[] = [
+  { id: 'school', label: 'Profil Madrasah', icon: Buildings },
+  { id: 'operational', label: 'Operasional', icon: Clock },
+  { id: 'subjects', label: 'Mata Pelajaran', icon: BookOpen },
+  { id: 'users', label: 'Akun & PIN Pemindai QR', icon: UserIcon },
+  { id: 'notifications', label: 'Notifikasi Scan QR', icon: Bell },
+  { id: 'security', label: 'Keamanan & Lokasi', icon: ShieldCheck },
 ];
 
 // Tahun Ajaran & Aturan Jam kini tergabung ke dalam tab Operasional.
@@ -740,18 +746,22 @@ export default function SettingsPage() {
           role="tablist"
           aria-label="Kategori Pengaturan"
         >
-          {SETTINGS_TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              className="tab-btn"
-              aria-selected={tab === item.id}
-              onClick={() => switchTab(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
+          {SETTINGS_TABS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                className="tab-btn"
+                aria-selected={tab === item.id}
+                onClick={() => switchTab(item.id)}
+              >
+                <Icon size={22} aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {tab === 'school' && (

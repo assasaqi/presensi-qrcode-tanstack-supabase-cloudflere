@@ -104,6 +104,9 @@ const MAPEL_GROUPS: ReadonlyArray<{ label: string; options: readonly string[] }>
   },
 ];
 
+const formatCurriculumLabel = (name: string): string =>
+  name.replace(/\s*\([A-Za-z0-9]{2,8}\)\s*$/g, '').trim() || name;
+
 const JAM_KE_OPTIONS = Array.from({ length: SCHEDULE_SLOT_COUNT }, (_, idx) => `Jam ke-${idx + 1}`);
 const JAM_KE_SET = new Set(JAM_KE_OPTIONS);
 
@@ -780,7 +783,7 @@ export default function TeachingSchedulePage() {
                 ))}
               </select>
               {activeCurriculumName && (
-                <span className="cell-sub">Kurikulum aktif: {activeCurriculumName}</span>
+                <span className="cell-sub">Kurikulum aktif: {formatCurriculumLabel(activeCurriculumName)}</span>
               )}
               {form.errors.mapel && <span className="error-msg">{form.errors.mapel}</span>}
             </div>
@@ -949,13 +952,16 @@ export default function TeachingSchedulePage() {
                   value={effectiveGenerateCurriculum}
                   onChange={(e) => setGenerateCurriculum(e.target.value)}
                 >
-                  {curriculumOptions.map((cur) => (
-                    <option key={cur.name} value={cur.name}>
-                      {cur.name === activeCurriculumName
-                        ? `${cur.name} (${cur.count} mapel · Aktif)`
-                        : `${cur.name} (${cur.count} mapel)`}
-                    </option>
-                  ))}
+                  {curriculumOptions.map((cur) => {
+                    const label = formatCurriculumLabel(cur.name);
+                    return (
+                      <option key={cur.name} value={cur.name}>
+                        {cur.name === activeCurriculumName
+                          ? `${label} (${cur.count} mapel · Aktif)`
+                          : `${label} (${cur.count} mapel)`}
+                      </option>
+                    );
+                  })}
                 </select>
               )}
               {effectiveGenerateCurriculum && (

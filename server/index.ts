@@ -88,8 +88,6 @@ const server = serve(
   },
   (info) => {
     console.log(`PresensiQR lokal berjalan di http://${HOST}:${info.port}`);
-    console.log(`Database : postgresql://${DB.user}@${DB.host}:${DB.port}/${DB.database}`);
-    console.log('Login    : gunakan akun Super Admin yang dibuat oleh "npm run db:local" (kredensial ditampilkan sekali saat seeding)');
   },
 );
 

@@ -1269,25 +1269,30 @@
   }
 
   :is(.panel-table-filters, .schedule-toolbar, .audit-log-toolbar, .activity-toolbar) select.control-input {
-    padding-inline: 0.85rem 2.1rem;
-    background-position: right 0.65rem center;
+    padding-inline: 0.9rem 2.25rem;
+    background-position: right 0.7rem center;
     background-size: 1rem 1rem;
   }
 
-  .panel-table-filters .filter-select-target {
-    inline-size: 6.5rem;
+  .panel-table-filters .picker-trigger {
+    justify-content: center;
   }
 
-  .panel-table-filters .filter-select-class {
-    inline-size: 8.5rem;
+  .panel-table-filters .picker-trigger-icon {
+    display: none;
   }
 
+  .panel-table-filters .filter-select-target,
+  .panel-table-filters .filter-select-class,
+  .panel-table-filters .filter-select-year,
   .panel-table-filters .filter-input-period {
-    inline-size: 9.75rem;
+    inline-size: auto;
+    min-inline-size: 0;
   }
 
-  .panel-table-filters .filter-select-year {
-    inline-size: 11rem;
+  .panel-table-filters :is(.filter-select-target, .filter-select-class, .filter-select-year) select.control-input {
+    inline-size: auto;
+    min-inline-size: 0;
   }
 
   .panel-table-filters .filter-search {
@@ -2769,8 +2774,8 @@
     }
 
     :is(.panel-table-filters, .schedule-toolbar, .audit-log-toolbar, .activity-toolbar) select.control-input {
-      gap: 0.4rem;
-      padding-inline: 0.85rem 0.75rem;
+      gap: 0.5rem;
+      padding-inline: 0.9rem 0.8rem;
       background-image: none;
     }
 
@@ -3495,8 +3500,8 @@
   }
 
   .audit-log-action-filter {
-    flex: 0 1 10.5rem;
-    inline-size: 10.5rem;
+    flex: 0 0 auto;
+    inline-size: auto;
   }
 
   @media (max-width: 40em) {
@@ -4356,8 +4361,98 @@
     box-shadow: 0 1px 2px rgba(18, 36, 10, 0.05);
   }
 
-  .kiosk-log-card .table-wrapper {
+  .kiosk-log-card .panel-table-meta {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .kiosk-feed {
+    display: flex;
+    flex-direction: column;
     max-block-size: min(40rem, 72dvh);
+    overflow-y: auto;
+  }
+
+  .kiosk-feed-empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    font-size: 0.86rem;
+    color: var(--ink-muted);
+  }
+
+  .kiosk-feed-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 1rem;
+    border-block-end: 1px solid var(--border);
+    transition: background-color 140ms ease;
+  }
+
+  .kiosk-feed-item:last-child {
+    border-block-end: 0;
+  }
+
+  .kiosk-feed-item:hover {
+    background: var(--bg-subtle);
+  }
+
+  .kiosk-feed-item-body {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+
+  .kiosk-feed-item-info {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.14rem;
+  }
+
+  .kiosk-feed-item-name {
+    font-size: 0.86rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ink-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .kiosk-feed-item-meta {
+    font-size: 0.75rem;
+    color: var(--ink-secondary);
+  }
+
+  .kiosk-feed-item-note {
+    font-size: 0.71rem;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kiosk-feed-item-side {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.2rem;
+  }
+
+  .kiosk-feed-item-times {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.15rem 0.65rem;
+    font-size: 0.73rem;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    white-space: nowrap;
   }
 
   .scanner-box {
@@ -4433,7 +4528,73 @@
     color: #fff;
   }
 
-  @media (max-width: 60em) {
+  @media (min-width: 40.01em) and (max-width: 60em) {
+    .kiosk-grid {
+      grid-template-columns: minmax(14rem, 38%) minmax(0, 1fr);
+      gap: 0.85rem;
+    }
+
+    .kiosk-camera-card {
+      max-inline-size: none;
+      margin-inline: 0;
+    }
+
+    .kiosk-feed-item {
+      gap: 0.55rem;
+      padding: 0.55rem 0.75rem;
+    }
+
+    .kiosk-feed-item .entity-avatar {
+      inline-size: 1.9rem;
+      block-size: 1.9rem;
+    }
+
+    .kiosk-feed-item-body {
+      gap: 0.35rem 0.65rem;
+    }
+
+    .kiosk-feed-item-info {
+      flex: 1 1 0%;
+      min-inline-size: 0;
+    }
+
+    .kiosk-feed-item-name {
+      font-size: 0.78rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      overflow-wrap: normal;
+    }
+
+    .kiosk-feed-item-meta {
+      font-size: 0.68rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kiosk-feed-item-note {
+      font-size: 0.64rem;
+    }
+
+    .kiosk-feed-item-side {
+      flex: 0 0 auto;
+      gap: 0.16rem;
+    }
+
+    .kiosk-feed-item-side .status-tag {
+      gap: 0.22rem;
+      padding: 0.16rem 0.48rem;
+      font-size: 0.68rem;
+    }
+
+    .kiosk-feed-item-times {
+      gap: 0.1rem 0.45rem;
+      font-size: 0.66rem;
+    }
+  }
+
+  @media (max-width: 40em) {
     .kiosk-grid {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -4442,6 +4603,60 @@
       max-inline-size: 22.5rem;
       inline-size: 100%;
       margin-inline: auto;
+    }
+
+    .kiosk-feed-item {
+      gap: 0.5rem;
+      padding: 0.5rem 0.7rem;
+    }
+
+    .kiosk-feed-item .entity-avatar {
+      inline-size: 1.8rem;
+      block-size: 1.8rem;
+    }
+
+    .kiosk-feed-item-body {
+      gap: 0.3rem 0.5rem;
+    }
+
+    .kiosk-feed-item-info {
+      flex: 1 1 0%;
+      min-inline-size: 0;
+    }
+
+    .kiosk-feed-item-name {
+      font-size: 0.76rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      overflow-wrap: normal;
+    }
+
+    .kiosk-feed-item-meta {
+      font-size: 0.66rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kiosk-feed-item-note {
+      font-size: 0.62rem;
+    }
+
+    .kiosk-feed-item-side {
+      flex: 0 0 auto;
+      gap: 0.15rem;
+    }
+
+    .kiosk-feed-item-side .status-tag {
+      gap: 0.2rem;
+      padding: 0.14rem 0.44rem;
+      font-size: 0.64rem;
+    }
+
+    .kiosk-feed-item-times {
+      gap: 0.08rem 0.4rem;
+      font-size: 0.63rem;
     }
   }
 
@@ -5063,7 +5278,12 @@
 
   .schedule-toolbar .schedule-class-filter {
     flex: 0 0 auto;
-    inline-size: 8.5rem;
+    inline-size: auto;
+  }
+
+  .schedule-toolbar .schedule-class-filter select.control-input {
+    inline-size: auto;
+    min-inline-size: 0;
   }
 
   .schedule-toolbar .schedule-toolbar-actions {
@@ -6817,10 +7037,21 @@
 
   .calendar-page-year-btn {
     min-block-size: 36px;
-    padding-inline: 0.85rem;
-    gap: 0.4rem;
-    background: var(--bg-subtle);
+    padding-inline: 0.25rem;
+    gap: 0.35rem;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
     color: var(--ink-primary);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .calendar-page-year-btn:hover:not(:disabled) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--brand);
   }
 
   .calendar-year-icon {
@@ -8716,7 +8947,7 @@
 .subject-per-page .control-input,
 .table-page-size-select {
   inline-size: auto;
-  min-inline-size: 4.75rem;
+  min-inline-size: 0;
 }
 
 .table-page-size-field {
@@ -8963,6 +9194,131 @@
   .recap-matrix-print-page .print-signature-space {
     block-size: 9mm !important;
   }
+}
+
+/* =========================================================
+   Tombol Aksi Halaman — Ikon Besar di Atas & Label Kecil di Bawah
+   ========================================================= */
+.school-profile-media-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+:is(.panel-table-actions, .calendar-page-toolbar-actions, .schedule-toolbar-actions) :is(.btn, a.btn, label.btn):not(.calendar-page-agenda-btn),
+.calendar-page-add-btn.btn,
+.panel-table-head > .btn,
+.school-profile-media-actions > .btn,
+.scan-example-actions > .btn,
+.settings-gps-btn.btn,
+.photo-upload-trigger.btn,
+.photo-remove-trigger.btn,
+.kiosk-gps-btn.btn,
+.qr-id-card-actions > .btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  min-inline-size: 3.75rem;
+  inline-size: auto;
+  min-block-size: 3.25rem;
+  block-size: auto;
+  padding: 0.42rem 0.72rem;
+  border-radius: 12px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.005em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+:is(.panel-table-actions, .calendar-page-toolbar-actions, .schedule-toolbar-actions) :is(.btn, a.btn, label.btn):not(.calendar-page-agenda-btn) svg,
+.calendar-page-add-btn.btn svg,
+.panel-table-head > .btn svg,
+.school-profile-media-actions > .btn svg,
+.scan-example-actions > .btn svg,
+.settings-gps-btn.btn svg,
+.photo-upload-trigger.btn svg,
+.photo-remove-trigger.btn svg,
+.kiosk-gps-btn.btn svg,
+.qr-id-card-actions > .btn svg {
+  inline-size: 20px;
+  block-size: 20px;
+  flex-shrink: 0;
+}
+
+:is(.panel-table-actions, .calendar-page-toolbar-actions, .schedule-toolbar-actions) :is(.btn, a.btn, label.btn):not(.calendar-page-agenda-btn) > span,
+.calendar-page-add-btn.btn > span,
+.panel-table-head > .btn > span,
+.school-profile-media-actions > .btn > span,
+.scan-example-actions > .btn > span,
+.settings-gps-btn.btn > span,
+.photo-upload-trigger.btn > span,
+.photo-remove-trigger.btn > span,
+.kiosk-gps-btn.btn > span,
+.qr-id-card-actions > .btn > span {
+  line-height: 1.1;
+}
+
+@media (max-width: 48em), (pointer: coarse) {
+  :is(.panel-table-actions, .calendar-page-toolbar-actions, .schedule-toolbar-actions) :is(.btn, a.btn, label.btn):not(.calendar-page-agenda-btn),
+  .calendar-page-add-btn.btn,
+  .panel-table-head > .btn,
+  .school-profile-media-actions > .btn,
+  .scan-example-actions > .btn,
+  .settings-gps-btn.btn,
+  .photo-upload-trigger.btn,
+  .photo-remove-trigger.btn,
+  .kiosk-gps-btn.btn,
+.qr-id-card-actions > .btn {
+    min-inline-size: 3.55rem;
+    min-block-size: 3.25rem;
+    padding: 0.4rem 0.62rem;
+    font-size: 0.65rem;
+  }
+
+  :is(.panel-table-actions, .calendar-page-toolbar-actions, .schedule-toolbar-actions) :is(.btn, a.btn, label.btn):not(.calendar-page-agenda-btn) svg,
+  .calendar-page-add-btn.btn svg,
+  .panel-table-head > .btn svg,
+  .school-profile-media-actions > .btn svg,
+  .scan-example-actions > .btn svg,
+  .settings-gps-btn.btn svg,
+  .photo-upload-trigger.btn svg,
+  .photo-remove-trigger.btn svg,
+  .kiosk-gps-btn.btn svg,
+.qr-id-card-actions > .btn svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+}
+
+.settings-page-tablist .tab-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-inline-size: 4.5rem;
+  min-block-size: 3.4rem;
+  block-size: auto;
+  padding: 0.45rem 0.78rem;
+  border-radius: 12px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.settings-page-tablist .tab-btn svg {
+  inline-size: 22px;
+  block-size: 22px;
+  flex-shrink: 0;
 }
 
 

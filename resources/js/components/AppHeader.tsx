@@ -51,8 +51,10 @@ function useNavModel() {
   }
 
   const queryString = url.includes('?') ? url.split('?')[1] : '';
-  const urlTarget = new URLSearchParams(queryString).get('target');
+  const queryParams = new URLSearchParams(queryString);
+  const urlTarget = queryParams.get('target');
   const activeTarget = urlTarget ?? props.filters?.target ?? 'student';
+  const isAgendaQuery = queryParams.get('agenda') === '1';
 
   const isAdmin = currentUser.role === 'admin';
   const isPiket = currentUser.role === 'piket';
@@ -197,6 +199,23 @@ function useNavModel() {
       ? [picketSubItem]
       : [];
 
+  const calendarSubItems: SubNavItem[] = [
+    {
+      id: 'calendar-grid',
+      href: '/calendar',
+      label: 'Kalender',
+      icon: <CalendarBlank size={18} className="icon-teal" aria-hidden="true" />,
+      isActive: (path) => path === '/calendar' && !isAgendaQuery,
+    },
+    {
+      id: 'calendar-agenda',
+      href: '/calendar?agenda=1',
+      label: 'Agenda',
+      icon: <CalendarDots size={18} className="icon-orange" aria-hidden="true" />,
+      isActive: (path) => path.startsWith('/holidays') || (path === '/calendar' && isAgendaQuery),
+    },
+  ];
+
   const allNavItems: NavItem[] = [
     {
       id: 'dashboard',
@@ -307,6 +326,7 @@ function useNavModel() {
           : currentUser.role === 'wali_kelas'
             ? 'Perwalian'
             : 'Menu Utama',
+      children: calendarSubItems,
     },
     {
       id: 'settings',

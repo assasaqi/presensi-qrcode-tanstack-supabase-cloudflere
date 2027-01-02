@@ -16,7 +16,6 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 're
 import { TopbarLiveStatus, useKioskShell, useLiveOnlineStatus } from '../components/AuthenticatedLayout';
 import { EntityAvatar } from '../components/EntityAvatar';
 import { NativeDialog } from '../components/NativeDialog';
-import { SortableTh, nextSort, sortRows, type SortState } from '../components/SortableTh';
 import { StatusTag } from '../components/StatusTag';
 import { Head, usePage } from '../lib/navigation';
 import { queryClient } from '../lib/queryClient';
@@ -80,7 +79,6 @@ export default function KioskPage() {
   const [todayAttendances, setTodayAttendances] = useState<AttendanceRecord[]>(initialAttendances);
   const [liveClasses, setLiveClasses] = useState<Classroom[]>(classes);
   const [liveStudents, setLiveStudents] = useState<Student[]>(students);
-  const [logSort, setLogSort] = useState<SortState<'name' | 'role' | 'checkIn' | 'checkOut' | 'status'>>(null);
   const [scanResult, setScanResult] = useState<ScanEvaluation | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
@@ -456,27 +454,6 @@ export default function KioskPage() {
   const studentMap = useMemo(() => new Map(liveStudents.map((s) => [s.id, s])), [liveStudents]);
   const classMap = useMemo(() => new Map(liveClasses.map((c) => [c.id, c])), [liveClasses]);
 
-  const sortedAttendances = useMemo(
-    () =>
-      sortRows(todayAttendances, logSort, (rec, key) => {
-        const isTeacher = rec.attendableType === 'teacher';
-        const person = isTeacher ? teacherMap.get(rec.attendableId) : studentMap.get(rec.attendableId);
-        switch (key) {
-          case 'name':
-            return person?.name ?? '';
-          case 'role':
-            return isTeacher ? 'Guru' : 'Siswa';
-          case 'checkIn':
-            return rec.checkIn ?? '';
-          case 'checkOut':
-            return rec.checkOut ?? '';
-          case 'status':
-            return rec.status;
-        }
-      }),
-    [todayAttendances, logSort, teacherMap, studentMap],
-  );
-
   const renderFeedbackIcon = (tone: ScanEvaluation['tone']) => {
     if (tone === 'ok') return <CheckCircle size={28} weight="fill" aria-hidden="true" />;
     if (tone === 'warn') return <WarningCircle size={28} weight="fill" aria-hidden="true" />;
@@ -668,58 +645,41 @@ export default function KioskPage() {
               </div>
             </div>
 
-            <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tabel kehadiran hari ini">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col" style={{ inlineSize: '3.25rem' }}>No</th>
-                    <th scope="col" className="col-num-center" style={{ inlineSize: '4.25rem' }}>Foto</th>
-                    <SortableTh label="Nama" sortKey="name" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '10rem', maxInlineSize: '14rem' }} />
-                    <SortableTh label="Peran" sortKey="role" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
-                    <SortableTh label="Masuk" sortKey="checkIn" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
-                    <SortableTh label="Pulang" sortKey="checkOut" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '6rem' }} />
-                    <SortableTh label="Status" sortKey="status" sort={logSort} onToggle={(k) => setLogSort((s) => nextSort(s, k))} style={{ minInlineSize: '7.5rem' }} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedAttendances.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', padding: '1.5rem' }}>
-                        Belum ada pemindaian hari ini.
-                      </td>
-                    </tr>
-                  ) : (
-                    sortedAttendances.map((rec, idx) => {
-                      const isTeacher = rec.attendableType === 'teacher';
-                      const teacher = isTeacher ? teacherMap.get(rec.attendableId) : undefined;
-                      const student = !isTeacher ? studentMap.get(rec.attendableId) : undefined;
-                      const className = student ? classMap.get(student.classId)?.name ?? '-' : null;
-                      const entityName = teacher?.name ?? student?.name ?? `#${rec.attendableId}`;
-                      const entityPhotoUrl = teacher?.photoUrl ?? student?.photoUrl;
-                      return (
-                        <tr key={rec.id}>
-                          <td className="num">{idx + 1}</td>
-                          <td className="col-num-center col-photo-cell">
-                            <EntityAvatar photoUrl={entityPhotoUrl} name={entityName} />
-                          </td>
-                          <td className="cell-wrap">
-                            <div className="cell-two-lines" style={{ fontWeight: 600 }}>
-                              {entityName}
-                            </div>
-                            {className && <div className="cell-sub">{className}</div>}
-                          </td>
-                          <td>{isTeacher ? 'Guru' : 'Siswa'}</td>
-                          <td className="num">{rec.checkIn ?? '-'}</td>
-                          <td className="num">{rec.checkOut ?? '-'}</td>
-                          <td>
-                            <StatusTag status={rec.status} />
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+            <div className="kiosk-feed" role="region" aria-label="Daftar kehadiran hari ini">
+              {todayAttendances.length === 0 ? (
+                <div className="kiosk-feed-empty">
+                  Belum ada pemindaian hari ini.
+                </div>
+              ) : (
+                todayAttendances.map((rec) => {
+                  const isTeacher = rec.attendableType === 'teacher';
+                  const teacher = isTeacher ? teacherMap.get(rec.attendableId) : undefined;
+                  const student = !isTeacher ? studentMap.get(rec.attendableId) : undefined;
+                  const className = student ? classMap.get(student.classId)?.name ?? '-' : null;
+                  const entityName = teacher?.name ?? student?.name ?? `#${rec.attendableId}`;
+                  const entityPhotoUrl = teacher?.photoUrl ?? student?.photoUrl;
+                  return (
+                    <article key={rec.id} className="kiosk-feed-item">
+                      <EntityAvatar photoUrl={entityPhotoUrl} name={entityName} />
+                      <div className="kiosk-feed-item-body">
+                        <div className="kiosk-feed-item-info">
+                          <span className="kiosk-feed-item-name" title={entityName}>{entityName}</span>
+                          <span className="kiosk-feed-item-meta">
+                            {isTeacher ? 'Guru' : `Siswa${className ? ` · ${className}` : ''}`}
+                          </span>
+                        </div>
+                        <div className="kiosk-feed-item-side">
+                          <StatusTag status={rec.status} />
+                          <div className="kiosk-feed-item-times num">
+                            <span>Masuk: {rec.checkIn ?? '-'}</span>
+                            <span>Pulang: {rec.checkOut ?? '-'}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
             </div>
           </section>
         </div>

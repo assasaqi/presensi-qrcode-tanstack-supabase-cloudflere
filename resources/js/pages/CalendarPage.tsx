@@ -1,6 +1,4 @@
 import {
-  CalendarBlank,
-  CalendarDots,
   CaretDown,
   CaretLeft,
   CaretRight,
@@ -541,16 +539,18 @@ export default function CalendarPage() {
 
   return (
     <>
-      <Head title="Kalender" />
+      <Head title={agendaOpen ? 'Agenda' : 'Kalender'} />
 
       <div className="report-page calendar-page">
         <div className="page-header">
           <div>
-            <h1 className="page-title">Kalender</h1>
+            <h1 className="page-title">{agendaOpen ? 'Agenda' : 'Kalender'}</h1>
             <p className="page-subtitle">
-              {canManage
-                ? 'Kelola agenda kalender pendidikan madrasah dan daftar hari libur.'
-                : 'Lihat agenda kegiatan madrasah dan daftar hari libur berjalan.'}
+              {agendaOpen
+                ? 'Daftar agenda kalender pendidikan madrasah dan hari libur.'
+                : canManage
+                  ? 'Kelola kalender pendidikan madrasah dan penanda hari libur.'
+                  : 'Lihat kalender kegiatan madrasah dan hari libur berjalan.'}
             </p>
           </div>
         </div>
@@ -572,31 +572,12 @@ export default function CalendarPage() {
                   style={{ anchorName } as React.CSSProperties}
                   {...({ popoverTarget: popoverId, popoverTargetAction: 'toggle' } as Record<string, string>)}
                 >
-                  <CalendarBlank size={15} className="calendar-year-icon" aria-hidden="true" />
                   <span className="num">{viewYear}</span>
                   <CaretDown size={13} weight="bold" className="calendar-year-caret" aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="calendar-page-toolbar-actions">
-                <button
-                  type="button"
-                  className={`btn btn-sm calendar-page-agenda-btn${agendaOpen ? ' is-active' : ''}`}
-                  aria-pressed={agendaOpen}
-                  aria-label={agendaOpen ? 'Tampilkan tampilan kalender' : 'Tampilkan daftar agenda'}
-                  onClick={() => setAgendaOpen((open) => !open)}
-                >
-                  {agendaOpen ? (
-                    <CalendarBlank size={16} aria-hidden="true" />
-                  ) : (
-                    <CalendarDots size={16} aria-hidden="true" />
-                  )}
-                  <span>{agendaOpen ? 'Kalender' : 'Agenda'}</span>
-                  <span className="calendar-agenda-badge num">{yearHolidays.length + yearEvents.length}</span>
-                </button>
-              </div>
-
-              {canManage && (
+              {canManage && agendaOpen && (
                 <button
                   type="button"
                   className="btn btn-primary btn-sm calendar-page-add-btn"

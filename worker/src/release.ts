@@ -2,15 +2,15 @@ import { getCookie } from './context';
 import type { AuthUser } from './types';
 
 export const APP_RELEASE = {
-  version: '2.13.0',
-  releasedAt: '1 Januari 2027',
+  version: '2.14.0',
+  releasedAt: '2 Januari 2027',
   title: 'Pembaruan Tersedia',
   summary: '',
   features: [
-    'Pengaturan Notifikasi Scan QR (beep, suara panggilan perempuan berbahasa Indonesia, notifikasi berhasil/gagal, dan notifikasi desktop browser) dengan saklar yang tersimpan otomatis',
-    'Notifikasi scan hanya menyebut nama tanpa jabatan atau kelas, serta judul contoh "Scan Gagal"',
-    'Desain saklar On/Off dan Aktif/Nonaktif baru diterapkan di seluruh halaman tanpa teks status di samping saklar',
-    'Keamanan diperkuat: kredensial awal acak, wajib ganti kata sandi saat login pertama, dan pembatasan percobaan PIN kiosk',
+    'Daftar Kehadiran Hari Ini (Pemindai QR) dan Aktivitas Hari Ini (Dashboard) diseragamkan menjadi list satu baris per data di desktop, tablet, dan mobile dengan nama 1 baris rapi',
+    'Menu Kalender kini memiliki submenu Agenda terpisah (/calendar?agenda=1) serta tampilan tombol tahun lebih bersih',
+    'Tab Pengaturan kini dilengkapi ikon di atas label, dan tombol aksi halaman diseragamkan menjadi ikon besar di atas dengan label kecil di bawah',
+    'Filter toolbar lebih proporsional dan label kurikulum tampil lebih ringkas tanpa teks singkatan',
   ],
 } as const;
 

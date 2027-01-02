@@ -20,6 +20,9 @@ const CURRICULUM_OPTIONS = [
 const SUBJECT_GROUP_OPTIONS = ['Umum', 'Agama', 'Pilihan', 'Muatan Lokal', 'Layanan', 'Wajib'] as const;
 const SUBJECT_MAJOR_OPTIONS = ['UMUM', 'IPA', 'IPS', 'Keagamaan'] as const;
 
+const formatCurriculumLabel = (name: string): string =>
+  name.replace(/\s*\([A-Za-z0-9]{2,8}\)\s*$/g, '').trim() || name;
+
 interface SubjectsPanelProps {
   subjects: Subject[];
   schoolSetting?: SchoolSettings | null;
@@ -183,7 +186,7 @@ export function SubjectsPanel({ subjects, schoolSetting, showHeading = true }: S
       <PrintReportHeader
         schoolSetting={schoolSetting}
         title="Daftar Mata Pelajaran"
-        subtitle={`${subjectCurriculum} · ${filteredSubjects.length} mata pelajaran`}
+        subtitle={`${formatCurriculumLabel(subjectCurriculum)} · ${filteredSubjects.length} mata pelajaran`}
       />
 
       <section className="panel-table" aria-label="Daftar Mata Pelajaran">
@@ -230,11 +233,14 @@ export function SubjectsPanel({ subjects, schoolSetting, showHeading = true }: S
                   value={subjectCurriculum}
                   onChange={(e) => setSubjectCurriculum(e.target.value)}
                 >
-                  {curriculumFilterOptions.map((cur) => (
-                    <option key={cur} value={cur}>
-                      {cur === activeCurriculum ? `${cur} (Aktif)` : cur}
-                    </option>
-                  ))}
+                  {curriculumFilterOptions.map((cur) => {
+                    const label = formatCurriculumLabel(cur);
+                    return (
+                      <option key={cur} value={cur}>
+                        {cur === activeCurriculum ? `${label} (Aktif)` : label}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
               <StatusSwitch
@@ -407,7 +413,7 @@ export function SubjectsPanel({ subjects, schoolSetting, showHeading = true }: S
               >
                 {curriculumFilterOptions.map((cur) => (
                   <option key={cur} value={cur}>
-                    {cur}
+                    {formatCurriculumLabel(cur)}
                   </option>
                 ))}
               </select>
